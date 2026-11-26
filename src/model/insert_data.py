@@ -8,7 +8,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from src.errors.insert_dataError import DatabaseConnectionError, EmptyParameterDictError
-from src.retrieval import Parameters, retrieve_archive, retrieve_data
+from src.model.retrieval import Parameters, retrieve_archive, retrieve_data
 
 SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 DATABASE_PATH = Path(__file__).parent.parent / "data" / "smhi.db"

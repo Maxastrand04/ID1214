@@ -9,7 +9,7 @@ from contextlib import closing
 from pathlib import Path
 
 from src.errors.insert_dataError import DatabaseConnectionError
-from src.retrieval import Stations
+from src.model.retrieval import Stations
 
 SOURCE_PATH = Path(__file__).parent.parent / "data" / "smhi.db"
 DATASET_PATH = Path(__file__).parent.parent / "data" / "dataset.db"

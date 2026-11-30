@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS observation (
     location  INTEGER NOT NULL,
-    observed_at INTEGER NOT NULL,  -- milliseconds since 1970-01-01 UTC, as SMHI sends it
+    observed_at TEXT    NOT NULL,  -- ISO 8601 UTC timestamp, e.g. "1996-10-01 00:00:00+00:00"
     temperature   TEXT    NOT NULL,
     humidity   TEXT    NOT NULL,
     wind_speed   TEXT    NOT NULL,

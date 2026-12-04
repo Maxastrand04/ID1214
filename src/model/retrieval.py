@@ -1,0 +1,197 @@
+"""Try the SMHI observation API and print what it returns.
+
+Run with: python3 -m src.retrieval (from the repo root)
+"""
+
+import json
+from datetime import datetime, timezone
+from http.client import HTTPException
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from src.errors.retrievalError import InvalidParameterError, APIError
+
+BASE_URL = "https://opendata-download-metobs.smhi.se/api/version/1.0"
+
+# Station_id
+
+Stations: dict[str, int] = {
+    "Observatoriekullen_A": 98230,
+    "Bromma": 97200,
+    "Berga": 98040,
+    "Stockholm_sol": 98735
+
+}
+
+Parameter_ids: dict[str, int] = {
+
+    "Temperature": 1,
+    "Humidity": 6,
+    "Wind_speed": 4,
+    "Weather_code": 13,
+    "Cloud_cover": 16,
+    "Sunshine": 10
+}
+# parameter_id
+
+# (name, parameter_id, station_id)
+Parameters: dict[str, list] = {
+    "temperature":[ Parameter_ids["Temperature"], Stations["Observatoriekullen_A"] ],
+    "humidity":[ Parameter_ids["Humidity"], Stations["Observatoriekullen_A"] ],
+    "wind_speed":[ Parameter_ids["Wind_speed"], Stations["Bromma"] ],
+    "weather_code":[ Parameter_ids["Weather_code" ], Stations["Bromma"] ],
+    "cloud_cover":[ Parameter_ids["Cloud_cover" ], Stations["Berga"] ],
+    "sunshine":[ Parameter_ids["Sunshine"], Stations["Stockholm_sol"] ],
+}
+
+
+def _fetch_observations(parameter_name, period="latest-day"):
+    """Return the parsed JSON response for one parameter at one station."""
+
+    parameter_id, station_id = Parameters[parameter_name]
+
+    url = (
+        f"{BASE_URL}/parameter/{parameter_id}/station/{station_id}"
+        f"/period/{period}/data.json"
+    )
+    with urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+
+def _to_utc(milliseconds):
+    """Convert an SMHI timestamp to a UTC datetime."""
+    return datetime.fromtimestamp(milliseconds / 1000, tz=timezone.utc)
+
+
+def retrieve_data(parameter_name, period="latest-day"):
+    """
+    Fetching the data from the SMHI API. This needs to know what parameter to get, what station to get it from
+    and what time period the data should come from. It will then return the response in JSON format.
+
+    args:
+        parameter_name: the name of the API parameter you want to fetch, look at Parameters to find what parameters are available
+        period: the date of the data you want to retrieve
+
+    returns:
+        value: [
+            {
+              "date": ,
+              "value": ,
+              "quality":
+            }
+            ,
+            ...
+        ]
+
+    raises:
+        InvalidParameterError: When parameter_name is not in allowed list
+        APIError: When retrieval of data fails because of any API error, request was good
+    """
+    if parameter_name not in Parameters:
+        raise InvalidParameterError(
+            f"Unknown parameter '{parameter_name}'. Available: {', '.join(Parameters)}"
+        )
+
+    try:
+        observations = _fetch_observations(parameter_name, period)["value"] or []
+        for value in observations:
+            value["date"] = _to_utc(value["date"])
+        return observations
+    except (URLError, TimeoutError, ValueError, KeyError) as error:
+        raise APIError(
+            f"Could not retrieve {parameter_name} for period {period}: {error}"
+        ) from error
+
+
+def _fetch_archive_csv(parameter_name):
+    """Return the corrected-archive CSV text for one parameter at one station."""
+
+    parameter_id, station_id = Parameters[parameter_name]
+
+    url = (
+        f"{BASE_URL}/parameter/{parameter_id}/station/{station_id}"
+        f"/period/corrected-archive/data.csv"
+    )
+    with urlopen(url, timeout=30) as response:
+        return response.read().decode("utf-8-sig")
+
+
+def _parse_archive_csv(text):
+    """Turn archive CSV text into the same row dicts that retrieve_data returns."""
+    lines = text.splitlines()
+
+    for index, line in enumerate(lines):
+        if line.startswith("Datum;"):
+            data_lines = lines[index + 1 :]
+            break
+    else:
+        raise ValueError("no 'Datum;' header line found")
+
+    rows = []
+    for line in data_lines:
+        if not line.strip():
+            continue
+        # Columns after the first four only hold notes about the file.
+        date, time, value, quality = line.split(";")[:4]
+        observed_at = datetime.fromisoformat(f"{date}T{time}+00:00")
+        rows.append(
+            {
+                "date": round(observed_at.timestamp() * 1000),
+                "value": value,
+                "quality": quality,
+            }
+        )
+    return rows
+
+
+def retrieve_archive(parameter_name):
+    """
+    Fetching the quality-controlled history from the SMHI API. This period only exists as CSV,
+    so the rows get converted to the same shape that retrieve_data returns.
+
+    args:
+        parameter_name: the name of the API parameter you want to fetch, look at Parameters to find what parameters are available
+
+    returns:
+        value: [
+            {
+              "date": ,
+              "value": ,
+              "quality":
+            }
+            ,
+            ...
+        ]
+
+    raises:
+        InvalidParameterError: When parameter_name is not in allowed list
+        APIError: When the download fails or the file is not in the expected format
+    """
+    if parameter_name not in Parameters:
+        raise InvalidParameterError(
+            f"Unknown parameter '{parameter_name}'. Available: {', '.join(Parameters)}"
+        )
+
+    try:
+        #return _parse_archive_csv(_fetch_archive_csv(parameter_name))
+        observations = _parse_archive_csv(_fetch_archive_csv(parameter_name))
+        for value in observations:
+            value["date"] = _to_utc(value["date"])
+        return observations
+    except (URLError, TimeoutError, HTTPException, ValueError) as error:
+        raise APIError(
+            f"Could not retrieve archive for {parameter_name}: {error}"
+        ) from error
+
+
+def main():
+    """Quick check that both public functions return rows for one parameter."""
+    for fetch in (retrieve_data, retrieve_archive):
+        rows = fetch("temperature")
+        print(f"{fetch.__name__}: {len(rows)} rows")
+        if rows:
+            print(f"  first: {rows[0]}")
+
+
+if __name__ == "__main__":
+    main()

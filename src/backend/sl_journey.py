@@ -1,0 +1,154 @@
+import requests
+import json
+
+endpoint = "https://journeyplanner.integration.sl.se/v2"
+
+def _find_stop(coordinates: str):
+    """
+    Uses coordinates to look up the closest stop.
+
+    args:
+        coordinates: The coordinates of the user, formatted like <x>:<y>
+
+    returns:
+    """
+    url = f"{endpoint}/stop-finder"
+    params = {
+        "name_sf": f"{coordinates}:WGS84[dd.ddddd]",
+        "type_sf": "coord",
+        "any_obj_filter_sf": 2
+    }
+    response = requests.get(url, params=params)
+    response.raise_for_status()
+    return response.json()
+
+def _get_journey(origin: str, destination: str):
+    """
+    Fetches an SL journey between two geological points.
+    
+    args:
+        origin: The starting point coordinates
+        destination: The end point
+    
+    returns:
+
+    """
+    url = f"{endpoint}/trips"
+    params = {
+        "type_origin": "coord",
+        "name_origin": f"{origin}:WGS84[dd.ddddd]",
+        "type_destination": "any",
+        "name_destination": f"{destination}",
+        "calc_number_of_trips": 3,
+        "gen_c": False,
+        "itd_time": "0800",
+        "itd_arrival_departure": "arr"
+    }
+    response = requests.get(url, params=params)
+    response.raise_for_status()
+    return response.json()
+
+def _parse_journey_json(data):
+    journeys = []
+    for journey_id, journey in enumerate(data.get("journeys")):
+        legs = []
+        for leg_id, leg in enumerate(journey.get("legs")):
+            tp = leg.get("transportation").get("name")
+            if tp is None:
+                tp = "Walk"
+            leg_data = {
+                "origin": leg.get("origin").get("name"),
+                "destination": leg.get("destination").get("name"),
+                "transport": tp,
+                "departure": leg.get("origin").get("departureTimeEstimated"),
+                "arrival": leg.get("destination").get("arrivalTimeEstimated"),
+                "stops": []
+            }
+            if (leg.get("stopSequence") != []):
+                for stop_id, stop in enumerate(leg.get("stopSequence")):
+                    leg_data["stops"].append(stop.get("name"))
+            legs.append(leg_data)
+        journeys.append(legs)
+
+    return journeys
+
+def _print_trip(trip):
+    """
+    Prints out one full trip.
+    """
+    for leg in trip:
+        departure = leg.get("departure").split("T")
+        arrival = leg.get("arrival").split("T")
+        print(f"Transport: {leg.get("transport")}")
+        print(f"Origin: {leg.get("origin")} | {departure[0]} {departure[1].split("Z")[0]}")
+        for stop_id, stop in enumerate(leg.get("stops")):
+            print(f"    Stop #{stop_id}: {stop}")
+        print(f"Destination: {leg.get("destination")} | {arrival[0]} {arrival[1].split("Z")[0]}")
+        print("--------------------------------------------------------------------------")
+
+def _print_trip_summary(trip):
+    """
+    Prints out one trip as a summary.
+    """
+    departure = trip[0].get("departure").split("T")
+    arrival = trip[-1].get("arrival").split("T")
+    print(f"Origin: {trip[0].get("origin")} | {departure[0]} {departure[1].split("Z")[0]}")
+    print(f"Destination: {trip[-1].get("destination")} | {arrival[0]} {arrival[1].split("Z")[0]}")
+
+def find_trip(x_coordinate: str, y_coordinate: str):
+    """
+    Finds the best SL trip from given coordinates to Östra Station, the closest station to KTH.
+
+    Args:
+        x_coordinate: The x WGS84 coordinate of the origin point. Values between 17.20 and 19.35 are accepted.
+        y_coordinate: The y WGS84 coordinate of the origin point. Values between 58.74 and 60.25 are accepted.
+    
+        
+    Returns:
+        list[dict]: A list of dicts, which are the trip segments.
+
+        Example structure:
+        [
+            {
+                "origin": The start of this part of the trip,
+                "destination": The end of this part of the trip,
+                "transport": Which transportation line is used,
+                "departure": Time of departure,
+                "arrival": Time of arrival,
+                "stops": ["Ordered", "array", "of", "stops"]
+            }
+        ]
+    """
+
+    try:
+        x = float(x_coordinate)
+        y = float(y_coordinate)
+        if (x < 17.20 or x > 19.35): raise Exception("X coordinate outside of bounding box")
+        if (y < 58.74 or y > 60.25): raise Exception("Y coordinate outside of bounding box")
+        journeys = _parse_journey_json(_get_journey(f"{x_coordinate}:{y_coordinate}", "9091001001009600")) #9091001001009600 => Östra Stations ID
+        candidate = -1
+        best_time = -1
+        for i, journey in enumerate(journeys):
+            arrival = journey[-1].get("arrival").split("T")[1].split("Z")[0]
+            arrival_time = int(arrival.replace(":", ""))
+            if (arrival_time < 80000):
+                if (candidate == -1 or best_time < arrival_time):
+                    candidate = i
+                    best_time = arrival_time
+        if (candidate != -1 and best_time < 80000):
+            s = f"{best_time:06d}"
+            timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
+            #print(f"Trip {candidate} has been selected, with an arrival time of {timestring}")
+            print(f"Selected trip:")
+            _print_trip_summary(journeys[candidate])
+            return(journeys[candidate])
+        else:
+            print(f"No trips found earlier than 08:00.")
+            raise Exception("No available trip found")
+    except Exception as e:
+        print(f"Error occured while fetching SL trip from {x_coordinate}:{y_coordinate}: [{e}]")
+
+
+
+if __name__ == "__main__":
+    find_trip("17.525569", "59.566807")

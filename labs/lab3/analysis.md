@@ -1,63 +1,43 @@
 # Lab 3 results and analysis
 
-## Task 1 questions
+```
+--------- Case 1 -----------
+Supplied facts:
+- engine_does_not_crank
+- headlights_normal
 
-### How are facts represented in the program?
+Running the expert system...
 
-<!-- Your answer here -->
+Rule fired: Starter motor problem
+Diagnosis: starter_motor_problem
+Explanation: The starter motor or its circuit may be faulty.
 
-### How are rules represented?
+Final diagnoses: ['starter_motor_problem']
+--------- Case 2 -----------
+Supplied facts:
+- engine_cranks
+- engine_does_not_start
+- fuel_gauge_low
 
-<!-- Your answer here -->
+Running the expert system... pt2
 
-### What does `issubset()` check?
+Rule fired: Low fuel
+Diagnosis: low_fuel
+Explanation: The fuel level may be too low.
 
-<!-- Your answer here -->
+Final diagnoses: ['low_fuel']
+--------- Case 3 -----------
+Supplied facts:
+- car_is_burning
+- car_is_melting
+- monkey_in_car
+- no_ac
 
-### Under what conditions does a rule fire?
+Running the expert system... pt3
 
-<!-- Your answer here -->
+Rule fired: car is hot
+Diagnosis: car_is_hot
+Explanation: Your car is hot, please cool it
 
-### What happens when none of the rules match the supplied facts?
-
-<!-- Your answer here -->
-
-### How do the initial facts lead to the diagnosis when you run the program?
-
-<!-- Your answer here -->
-
-## Task 2: test the existing rules
-
-| Test case | Supplied facts | Rule fired | Diagnosis | Why the rule fired |
-| --- | --- | --- | --- | --- |
-| Test case A (Starter motor problem) | | | | |
-| Test case B (Low fuel) | | | | |
-
-## Task 3: new diagnostic rule
-
-### Describe the new rule you added to `RULES`
-
-<!-- Name, required facts, diagnosis identifier, explanation, and test case verification -->
-
-## Task 4: analyse the inference process
-
-### Test case results
-
-Include at least two sets of facts, with at least one activating your new rule.
-
-| Test case | Supplied facts | Rules matched | Diagnoses produced |
-| --- | --- | --- | --- |
-| Case 1 | | | |
-| Case 2 | | | |
-
-### How do the facts and rules produce these conclusions?
-
-<!-- Your answer here -->
-
-### What happens if several rules match the same set of facts?
-
-<!-- Your answer here -->
-
-### One limitation of the expert system
-
-<!-- Consider incomplete facts, overlapping symptoms, or multiple possible causes -->
+Final diagnoses: ['car_is_hot']
+```

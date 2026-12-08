@@ -13,6 +13,9 @@ y = iris.target
 # TODO 2: Split the data into training and test sets
 # Use test_size=0.2, random_state=42, and stratify=y.
 # Print the number of samples in each set.
+data = train_test_split(X, random_state=42, train_size=0.8, stratify=y)
+print(f"Training sample size: {len(data[0])}, Test sample size: {len(data[1])}")
+
 
 # TODO 3: Create and train the default decision tree
 # Use DecisionTreeClassifier() and fit() on the training data.

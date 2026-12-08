@@ -10,6 +10,14 @@ iris = load_iris()
 X = iris.data
 y = iris.target
 
+print(f"Sample size: {len(X)}, Features: {len(X[0])}")
+
+print("Flowers:")
+names = iris.target_names
+
+for flower in names:
+    print(f"- {flower}")
+
 # TODO 2: Split the data into training and test sets
 # Use test_size=0.2, random_state=42, and stratify=y.
 # Print the number of samples in each set.

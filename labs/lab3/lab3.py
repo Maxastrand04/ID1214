@@ -1,11 +1,3 @@
-# Lab 3: Rule-Based Automotive Expert System
-
-# Each rule contains:
-# - a name
-# - a set of required facts
-# - a diagnosis
-# - an explanation
-
 RULES = [
     {
         "name": "Flat battery",
@@ -45,9 +37,6 @@ RULES = [
         "diagnosis": "car_is_hot",
         "explanation": "Your car is hot, please cool it"
     }
-    # TODO (Task 3): Add at least one new diagnostic rule here.
-    # Include a descriptive name, at least two required facts in "conditions",
-    # a unique "diagnosis" identifier, and an "explanation".
 ]
 
 

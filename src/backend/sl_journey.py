@@ -46,7 +46,9 @@ def _get_journey(origin: str, destination: str):
     }
     response = requests.get(url, params=params)
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    #print(json.dumps(data, indent=4))
+    return data
 
 def _parse_journey_json(data):
     journeys = []
@@ -58,7 +60,9 @@ def _parse_journey_json(data):
                 tp = "Walk"
             leg_data = {
                 "origin": leg.get("origin").get("name"),
+                "origin_coords": leg.get("origin").get("coord"),
                 "destination": leg.get("destination").get("name"),
+                "destination_coords": leg.get("destination").get("coord"),
                 "transport": tp,
                 "departure": leg.get("origin").get("departureTimeEstimated"),
                 "arrival": leg.get("destination").get("arrivalTimeEstimated"),
@@ -72,7 +76,7 @@ def _parse_journey_json(data):
 
     return journeys
 
-def _print_trip(trip):
+def print_trip(trip):
     """
     Prints out one full trip.
     """
@@ -86,7 +90,20 @@ def _print_trip(trip):
         print(f"Destination: {leg.get("destination")} | {arrival[0]} {arrival[1].split("Z")[0]}")
         print("--------------------------------------------------------------------------")
 
-def _print_trip_summary(trip):
+
+def print_trip_short(trip):
+    """
+    Prints out one full trip.
+    """
+    for leg in trip:
+        departure = leg.get("departure").split("T")
+        arrival = leg.get("arrival").split("T")
+        print(f"Transport: {leg.get("transport")}")
+        print(f"Origin: {leg.get("origin")} | {departure[0]} {departure[1].split("Z")[0]}")
+        print(f"Destination: {leg.get("destination")} | {arrival[0]} {arrival[1].split("Z")[0]}")
+        print("--------------------------------------------------------------------------")
+
+def print_trip_summary(trip):
     """
     Prints out one trip as a summary.
     """
@@ -139,8 +156,8 @@ def find_trip(x_coordinate: str, y_coordinate: str):
             s = f"{best_time:06d}"
             timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
             #print(f"Trip {candidate} has been selected, with an arrival time of {timestring}")
-            print(f"Selected trip:")
-            _print_trip_summary(journeys[candidate])
+            #print(f"Selected trip:")
+            #print_trip_summary(journeys[candidate])
             return(journeys[candidate])
         else:
             print(f"No trips found earlier than 08:00.")

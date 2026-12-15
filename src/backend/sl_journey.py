@@ -116,24 +116,27 @@ def find_trip(x_coordinate: str, y_coordinate: str):
     """
     Finds the best SL trip from given coordinates to Östra Station, the closest station to KTH.
 
-    Args:
+    args:
         x_coordinate: The x WGS84 coordinate of the origin point. Values between 17.20 and 19.35 are accepted.
         y_coordinate: The y WGS84 coordinate of the origin point. Values between 58.74 and 60.25 are accepted.
     
         
-    Returns:
+    returns:
         list[dict]: A list of dicts, which are the trip segments.
 
-        Example structure:
+        Structure:
         [
             {
                 "origin": The start of this part of the trip,
+                "origin_coords": The coordinates of the origin point,
                 "destination": The end of this part of the trip,
+                "destination_coords": The coordinates of the destination point,
                 "transport": Which transportation line is used,
                 "departure": Time of departure,
                 "arrival": Time of arrival,
                 "stops": ["Ordered", "array", "of", "stops"]
-            }
+            },
+            ...
         ]
     """
 

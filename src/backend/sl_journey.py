@@ -1,5 +1,6 @@
 import requests
 import json
+from src.errors.journeyError import JourneyError
 
 endpoint = "https://journeyplanner.integration.sl.se/v2"
 
@@ -51,8 +52,11 @@ def _get_journey(origin: str, destination: str):
     return data
 
 def _parse_journey_json(data):
+    journey_list = data.get("journeys")
+    if not journey_list:
+        raise JourneyError(f"No SL Journeys were returned for the given coordinates. Unknown error occured, likely a problem with the SL endpoint.", html_status=500)
     journeys = []
-    for journey_id, journey in enumerate(data.get("journeys")):
+    for journey_id, journey in enumerate(journey_list):
         legs = []
         for leg_id, leg in enumerate(journey.get("legs")):
             tp = leg.get("transportation").get("name")
@@ -143,8 +147,11 @@ def find_trip(x_coordinate: str, y_coordinate: str):
     try:
         x = float(x_coordinate)
         y = float(y_coordinate)
-        if (x < 17.20 or x > 19.35): raise Exception("X coordinate outside of bounding box")
-        if (y < 58.74 or y > 60.25): raise Exception("Y coordinate outside of bounding box")
+        if (x < 17.1 or x > 19.6): raise JourneyError(f"X coordinate {x} outside of bounding box", html_status=400)
+        if (y < 58.6 or y > 60.3): raise JourneyError(f"Y coordinate {y} outside of bounding box", html_status=400)
+        nearest_stop = _find_stop(f"{x}:{y}")
+        if nearest_stop.get("locations")[0].get("name") == "$UNKNOWN_POINT$":
+            raise JourneyError(f"Coordinates are outside of SL zone, SL could not correlate coordinates ({x}:{y}) to a valid place.", html_status=400)
         journeys = _parse_journey_json(_get_journey(f"{x_coordinate}:{y_coordinate}", "9091001001009600")) #9091001001009600 => Östra Stations ID
         candidate = -1
         best_time = -1
@@ -156,17 +163,18 @@ def find_trip(x_coordinate: str, y_coordinate: str):
                     candidate = i
                     best_time = arrival_time
         if (candidate != -1 and best_time < 80000):
-            s = f"{best_time:06d}"
-            timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
+            #s = f"{best_time:06d}"
+            #timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
             #print(f"Trip {candidate} has been selected, with an arrival time of {timestring}")
             #print(f"Selected trip:")
             #print_trip_summary(journeys[candidate])
             return(journeys[candidate])
         else:
-            print(f"No trips found earlier than 08:00.")
-            raise Exception("No available trip found")
-    except Exception as e:
-        print(f"Error occured while fetching SL trip from {x_coordinate}:{y_coordinate}: [{e}]")
+            #print(f"No trips found earlier than 08:00.")
+            raise JourneyError("No available trip found that will arrive before 08:00", html_status=500)
+    except JourneyError:
+        #print(f"Error occured while fetching SL trip from Long {x_coordinate}: Lat{y_coordinate}: [{e}]")
+        raise
 
 
 

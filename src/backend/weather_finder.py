@@ -1,6 +1,7 @@
-from sl_journey import find_trip, print_trip_short
+from src.backend.sl_journey import find_trip, print_trip_short
+from src.errors.journeyError import JourneyError
 
-def _get_pos(position):
+def _get_pos(latitude:float, longitude:float):
     """
     Gets position of current user, and converts to coordinates.
 
@@ -9,13 +10,14 @@ def _get_pos(position):
     """
     return(["17.525569", "59.566807"])
 
-def get_weather_along_trip(position: str):
+def get_weather_along_trip(latitude:float, longitude:float):
     """
     Takes the position from the user, and gets a trip to KTH.
     Along each stop, the program also checks what type of weather there will be at that time using a machine learning program.
 
     args:
-        position: Unsure of the format, but whatever the browser position getter thing spits out more or less.
+        latitude: A float, containing the latitude of the user.
+        longitude: A float, containing the longitude of the user.
     
     returns:
         list[dict]: A list of dicts, which are the trip segments.
@@ -37,8 +39,10 @@ def get_weather_along_trip(position: str):
             ...
         ]
     """
-    coords = _get_pos(position)
-    sl_trip = find_trip(coords[0], coords[1])
+    try:
+        sl_trip = find_trip(longitude, latitude)
+    except JourneyError:
+        raise
 
     #print_trip_short(sl_trip)
     for leg in sl_trip:
@@ -51,7 +55,8 @@ def get_weather_along_trip(position: str):
         #TODO: Call AI program for weather prediction at those points, with the data
 
         #TODO: Return predicted data.
+    return sl_trip
 
 
 if (__name__ == "__main__"):
-    get_weather_along_trip("NULL")
+    get_weather_along_trip(59.566807, 17.525569)

@@ -3,7 +3,7 @@
 Run with: python3 -m src.retrieval (from the repo root)
 """
 
-import json
+import json, math
 from datetime import datetime, timezone
 from http.client import HTTPException
 from urllib.error import URLError
@@ -12,6 +12,8 @@ from urllib.request import urlopen
 from src.errors.retrievalError import InvalidParameterError, APIError
 
 BASE_URL = "https://opendata-download-metobs.smhi.se/api/version/1.0"
+BIG_STATION_LIST_PATH = "src/external/smhi_stations_big.json"
+SMALL_STATION_LIST_PATH = "src/external/smhi_stations_small.json" #prefer this!
 
 # Station_id
 
@@ -24,7 +26,6 @@ Stations: dict[str, int] = {
 }
 
 Parameter_ids: dict[str, int] = {
-
     "Temperature": 1,
     "Humidity": 6,
     "Wind_speed": 4,
@@ -44,11 +45,47 @@ Parameters: dict[str, list] = {
     "sunshine":[ Parameter_ids["Sunshine"], Stations["Stockholm_sol"] ],
 }
 
+def closest_station_for_parameter(latitude, longitude, parameter, big: bool=False):
+    """
+    Finds the closest station to a set of coordinates.
 
-def _fetch_observations(parameter_name, period="latest-day"):
+    param:
+        latitude: The latitude coordinate
+        longitude: The longitude coordinate
+        parameter: The parameter name
+        big: Wether to use the big list or not.
+
+    returns:
+        A sorted list of the stations by distance.
+    """
+
+    parameter_id = Parameter_ids[parameter]
+    if (big == True): #Big should only be called if no station is found for small!
+        with open(BIG_STATION_LIST_PATH, "r") as station_list_file:
+            stations = json.load(station_list_file)[f"{parameter_id}"]
+    else:
+        with open(SMALL_STATION_LIST_PATH, "r") as station_list_file:
+            stations = json.load(station_list_file)[f"{parameter_id}"]
+
+    longitude_scale = math.cos(math.radians(latitude))
+
+    def _distance_sq(station):
+        lat = station.get("latitude")
+        long = station.get("longitude")
+        d_lat = lat - latitude
+        d_lon = (long - longitude) * longitude_scale
+        return(math.pow(d_lat, 2) + math.pow(d_lon, 2))
+
+    sorted_stations = sorted(stations, key=_distance_sq)
+    return sorted_stations
+
+def _fetch_observations(parameter_name, period="latest-day", station="default"):
     """Return the parsed JSON response for one parameter at one station."""
 
     parameter_id, station_id = Parameters[parameter_name]
+
+    if (station != "default"):
+        station_id = station
 
     url = (
         f"{BASE_URL}/parameter/{parameter_id}/station/{station_id}"
@@ -63,7 +100,7 @@ def _to_utc(milliseconds):
     return datetime.fromtimestamp(milliseconds / 1000, tz=timezone.utc)
 
 
-def retrieve_data(parameter_name, period="latest-day"):
+def retrieve_data(parameter_name, period="latest-day", station="default"):
     """
     Fetching the data from the SMHI API. This needs to know what parameter to get, what station to get it from
     and what time period the data should come from. It will then return the response in JSON format.
@@ -71,6 +108,7 @@ def retrieve_data(parameter_name, period="latest-day"):
     args:
         parameter_name: the name of the API parameter you want to fetch, look at Parameters to find what parameters are available
         period: the date of the data you want to retrieve
+        station: the ID of a station to try for. Will default to closest KTH station if not selected.
 
     returns:
         value: [
@@ -87,13 +125,14 @@ def retrieve_data(parameter_name, period="latest-day"):
         InvalidParameterError: When parameter_name is not in allowed list
         APIError: When retrieval of data fails because of any API error, request was good
     """
+    parameter_name = parameter_name.lower()
     if parameter_name not in Parameters:
         raise InvalidParameterError(
             f"Unknown parameter '{parameter_name}'. Available: {', '.join(Parameters)}"
         )
 
     try:
-        observations = _fetch_observations(parameter_name, period)["value"] or []
+        observations = _fetch_observations(parameter_name, period, station)["value"] or []
         for value in observations:
             value["date"] = _to_utc(value["date"])
         return observations

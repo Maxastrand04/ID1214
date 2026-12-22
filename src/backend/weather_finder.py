@@ -1,14 +1,18 @@
 from src.backend.sl_journey import find_trip, print_trip_short
 from src.errors.journeyError import JourneyError
+from src.ml.dataclass import ForecastRequest
+from src.ml.forecast import Forecaster, ForecastRequest
+from src.backend.smhi_connection import get_weather_at_position
 
 def _get_pos(latitude:float, longitude:float):
     """
+    UNUSED!
     Gets position of current user, and converts to coordinates.
 
     Returns:
         [x, y].
     """
-    return(["17.525569", "59.566807"])
+    return([longitude, latitude])
 
 def get_weather_along_trip(latitude:float, longitude:float):
     """
@@ -45,18 +49,52 @@ def get_weather_along_trip(latitude:float, longitude:float):
         raise
 
     #print_trip_short(sl_trip)
+    coord_list = []
     for leg in sl_trip:
-        print(f"Origin coordinates: {leg.get("origin_coords")} | Destination coordinates: {leg.get("destination_coords")}")
+        origin_coords = leg.get("origin_coords")
+        destination_coords = leg.get("destination_coords")
+        #print(f"Origin coordinates: {origin_coords} | Destination coordinates: {destination_coords}")
+        coord_list.append(origin_coords)
+        coord_list.append(destination_coords)
 
-        #TODO: Convert coordinates into nearest weather station name.
-        #TODO: Filter out unneccesary station names (duplicates) to alleviate API calls
+    #for a, coord_a in enumerate(coord_list):
+    #    for b, coord_b in enumerate(coord_list):
+    #        if (a != b and coord_a == coord_b):
+    #            coord_list.remove(coord_a)
+    
 
-        #TODO: Call SMHI API for data over last week(?) at each station
-        #TODO: Call AI program for weather prediction at those points, with the data
+    #TODO: Call SMHI API for data over last week(?) at each station
+    weather_data = {}
+    for i, coord in enumerate(coord_list):
+        weather_data[i] = get_weather_at_position(coord[0], coord[1], period="latest-months") #0 is lat, 1 is long.
 
-        #TODO: Return predicted data.
+    print(f"Data for weather successfully gotten: {weather_data}")
+
+    #TODO: Call AI program for weather prediction at those points, with the data
+    forecast = {}
+    for i, d in enumerate(weather_data):
+        fc_request = ForecastRequest(
+            target_time = "",
+            temperature = d.get("temperature"),
+            humidity = d.get("humidity"),
+            wind_speed = d.get("wind_speed"),
+            weather_code = d.get("weather_code"),
+            cloud_cover = d.get("cloud_cover"),
+            sunshine = d.get("sunshine")
+        )
+
+        fc = Forecaster()
+        print(f"Forecasting for index {i}...")
+        forecast[i] = fc.predict(fc_request)
+
+    #TODO: Return predicted data, not just the SL trip.
+    for i, leg in enumerate(sl_trip):
+        leg["origin_forecast"] = forecast[i * 2]
+        leg["destination_forecast"] = forecast[(i * 2) + 1]
+
     return sl_trip
 
 
 if (__name__ == "__main__"):
-    get_weather_along_trip(59.566807, 17.525569)
+    trip = get_weather_along_trip(59.566807, 17.525569)
+    print(trip)

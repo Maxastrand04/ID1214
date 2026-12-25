@@ -4,7 +4,6 @@ Exposes one public function: build_features.
 Everything else in this module is internal.
 """
 
-
 import math
 from datetime import datetime, timedelta
 from typing import Any
@@ -24,22 +23,31 @@ _MAX_HORIZON_HOURS = 24
 
 _RAW_PARAMETERS: tuple[str, ...] = (
     "temperature",
-    "humidity",
+    "precipitation",
     "wind_speed",
-    "weather_code",
-    "cloud_cover",
     "sunshine",
+    "pressure",
+    "wind_direction",
+    "humidity",
+    "irradiance",
+)
+_SCALAR_PARAMETERS: tuple[str, ...] = (
+    "temperature",
+    "precipitation",
+    "wind_speed",
+    "sunshine",
+    "pressure",
+    "humidity",
+    "irradiance",
 )
 _PARAM_IDX: dict[str, int] = {name: i for i, name in enumerate(_RAW_PARAMETERS)}
 
 
 def build_features(request: ForecastRequest, lookback_days: int = 7) -> np.ndarray:
-    """Validate a forecast request and build its (1, 46) feature vector."""
+    """Validate a forecast request and build its (1, n_features) feature vector."""
     target_hour = _floor_to_hour(request.target_time)
 
-    latest_obs, grid_start, values, is_rain, is_snow = _build_hourly_grid(
-        request, lookback_days
-    )
+    latest_obs, grid_start, values = _build_hourly_grid(request, lookback_days)
 
     lead_hours = int((target_hour - latest_obs).total_seconds() // 3600)
     if lead_hours <= 0:
@@ -55,10 +63,9 @@ def build_features(request: ForecastRequest, lookback_days: int = 7) -> np.ndarr
 
     return _build_feature_vector(
         target_hour=target_hour,
+        lead_hours=lead_hours,
         grid_start=grid_start,
         values=values,
-        is_rain=is_rain,
-        is_snow=is_snow,
         lookback_days=lookback_days,
     )
 
@@ -67,32 +74,14 @@ def _floor_to_hour(dt: datetime) -> datetime:
     return dt.replace(minute=0, second=0, microsecond=0)
 
 
-def _is_snow_code(code: float) -> bool:
-    if math.isnan(code):
-        return False
-    return (
-        (170 <= code < 180)
-        or (185 <= code <= 189)
-        or (70 <= code < 80)
-        or (85 <= code <= 89)
-    )
-
-
-def _is_rain_code(code: float) -> bool:
-    if math.isnan(code):
-        return False
-    return (
-        (150 <= code < 170)
-        or (180 <= code < 185)
-        or (20 <= code < 30)
-        or (50 <= code < 70)
-        or (80 <= code < 85)
-    )
-
-
 def _nanmean(arr: np.ndarray) -> float:
     valid = arr[~np.isnan(arr)]
     return float(valid.mean()) if valid.size else math.nan
+
+
+def _nansum(arr: np.ndarray) -> float:
+    valid = arr[~np.isnan(arr)]
+    return float(valid.sum()) if valid.size else math.nan
 
 
 def _nanmin(arr: np.ndarray) -> float:
@@ -114,14 +103,34 @@ def _parse_float(raw: Any) -> float:
         return math.nan
 
 
+def _diff(current: float, previous: float) -> float:
+    if math.isnan(current) or math.isnan(previous):
+        return math.nan
+    return current - previous
+
+
+def _dew_point_array(temp: np.ndarray, rh: np.ndarray) -> np.ndarray:
+    """Compute dew point (C) from air temperature (C) and relative humidity (%)."""
+    out = np.full(temp.shape, np.nan, dtype=np.float64)
+    valid = ~np.isnan(temp) & ~np.isnan(rh)
+    if not np.any(valid):
+        return out
+    t_v = temp[valid]
+    rh_v = np.clip(rh[valid], 1.0, 100.0)
+    a, b = 17.625, 243.04
+    gamma = np.log(rh_v / 100.0) + (a * t_v) / (b + t_v)
+    out[valid] = (b * gamma) / (a - gamma)
+    return out
+
+
 def _build_hourly_grid(
     request: ForecastRequest,
     lookback_days: int,
-) -> tuple[datetime, datetime, np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[datetime, datetime, np.ndarray]:
     parsed: list[tuple[int, datetime, float]] = []
     for param in _RAW_PARAMETERS:
         p_idx = _PARAM_IDX[param]
-        rows = getattr(request, param)
+        rows = getattr(request, param) or []
         for row in rows:
             obs_dt = _floor_to_hour(row["date"])
             val = _parse_float(row.get("value"))
@@ -148,16 +157,7 @@ def _build_hourly_grid(
         if 0 <= h_idx < grid_hours:
             values[h_idx, p_idx] = val
 
-    wcode = values[:, _PARAM_IDX["weather_code"]]
-    is_rain = np.full(grid_hours, np.nan, dtype=np.float64)
-    is_snow = np.full(grid_hours, np.nan, dtype=np.float64)
-    for i in range(grid_hours):
-        code = wcode[i]
-        if not math.isnan(code):
-            is_rain[i] = 1.0 if _is_rain_code(code) else 0.0
-            is_snow[i] = 1.0 if _is_snow_code(code) else 0.0
-
-    return latest_obs, grid_start, values, is_rain, is_snow
+    return latest_obs, grid_start, values
 
 
 def _at_time(
@@ -174,43 +174,13 @@ def _at_time(
 
 def _build_feature_vector(
     target_hour: datetime,
+    lead_hours: int,
     grid_start: datetime,
     values: np.ndarray,
-    is_rain: np.ndarray,
-    is_snow: np.ndarray,
     lookback_days: int,
 ) -> np.ndarray:
     last_idx = values.shape[0] - 1
-
-    last_temp = float(values[last_idx, _PARAM_IDX["temperature"]])
-    last_hum = float(values[last_idx, _PARAM_IDX["humidity"]])
-    last_wind = float(values[last_idx, _PARAM_IDX["wind_speed"]])
-    last_cloud = float(values[last_idx, _PARAM_IDX["cloud_cover"]])
-    last_sun = float(values[last_idx, _PARAM_IDX["sunshine"]])
-    last_rain = float(is_rain[last_idx])
-    last_snow = float(is_snow[last_idx])
-
-    t_6h_ago = float(values[last_idx - 6, _PARAM_IDX["temperature"]])
-    t_24h_ago = float(values[last_idx - 24, _PARAM_IDX["temperature"]])
-    trend_6h = (
-        last_temp - t_6h_ago
-        if not (math.isnan(last_temp) or math.isnan(t_6h_ago))
-        else math.nan
-    )
-    trend_24h = (
-        last_temp - t_24h_ago
-        if not (math.isnan(last_temp) or math.isnan(t_24h_ago))
-        else math.nan
-    )
-
-    w3 = values[-72:]
-    r3 = is_rain[-72:]
-    s3 = is_snow[-72:]
-
     lb_hours = lookback_days * 24
-    wlb = values[-lb_hours:]
-    rlb = is_rain[-lb_hours:]
-    slb = is_snow[-lb_hours:]
 
     doy = target_hour.timetuple().tm_yday
     doy_sin = math.sin(2.0 * math.pi * doy / 365.25)
@@ -220,56 +190,106 @@ def _build_feature_vector(
     hour_sin = math.sin(2.0 * math.pi * h / 24.0)
     hour_cos = math.cos(2.0 * math.pi * h / 24.0)
 
-    t1 = target_hour - timedelta(hours=24)
-    t2 = target_hour - timedelta(hours=48)
-    t7 = target_hour - timedelta(hours=168)
-
-    row = (
+    row: list[float] = [
+        float(lead_hours),
         float(h),
         hour_sin,
         hour_cos,
         doy_sin,
         doy_cos,
-        _at_time(values, grid_start, t1, _PARAM_IDX["temperature"]),
-        _at_time(values, grid_start, t1, _PARAM_IDX["humidity"]),
-        _at_time(values, grid_start, t1, _PARAM_IDX["wind_speed"]),
-        _at_time(values, grid_start, t1, _PARAM_IDX["cloud_cover"]),
-        _at_time(values, grid_start, t1, _PARAM_IDX["sunshine"]),
-        _at_time(is_rain, grid_start, t1),
-        _at_time(is_snow, grid_start, t1),
-        _at_time(values, grid_start, t2, _PARAM_IDX["temperature"]),
-        _at_time(values, grid_start, t2, _PARAM_IDX["wind_speed"]),
-        _at_time(values, grid_start, t2, _PARAM_IDX["sunshine"]),
-        _at_time(values, grid_start, t7, _PARAM_IDX["temperature"]),
-        _at_time(values, grid_start, t7, _PARAM_IDX["wind_speed"]),
-        last_temp,
-        last_hum,
-        last_wind,
-        last_cloud,
-        last_sun,
-        last_rain,
-        last_snow,
-        trend_6h,
-        trend_24h,
-        _nanmean(w3[:, _PARAM_IDX["temperature"]]),
-        _nanmin(w3[:, _PARAM_IDX["temperature"]]),
-        _nanmax(w3[:, _PARAM_IDX["temperature"]]),
-        _nanmean(w3[:, _PARAM_IDX["wind_speed"]]),
-        _nanmax(w3[:, _PARAM_IDX["wind_speed"]]),
-        _nanmean(w3[:, _PARAM_IDX["humidity"]]),
-        _nanmean(w3[:, _PARAM_IDX["cloud_cover"]]),
-        _nanmean(w3[:, _PARAM_IDX["sunshine"]]),
-        _nanmean(r3),
-        _nanmean(s3),
-        _nanmean(wlb[:, _PARAM_IDX["temperature"]]),
-        _nanmin(wlb[:, _PARAM_IDX["temperature"]]),
-        _nanmax(wlb[:, _PARAM_IDX["temperature"]]),
-        _nanmean(wlb[:, _PARAM_IDX["wind_speed"]]),
-        _nanmax(wlb[:, _PARAM_IDX["wind_speed"]]),
-        _nanmean(wlb[:, _PARAM_IDX["humidity"]]),
-        _nanmean(wlb[:, _PARAM_IDX["cloud_cover"]]),
-        _nanmean(wlb[:, _PARAM_IDX["sunshine"]]),
-        _nanmean(rlb),
-        _nanmean(slb),
+    ]
+
+    # Scalar parameters: lags, trends, rolling windows, and same-hour-prior-days lookups.
+    t1 = target_hour - timedelta(hours=24)
+    t2 = target_hour - timedelta(hours=48)
+
+    for param in _SCALAR_PARAMETERS:
+        col = _PARAM_IDX[param]
+        series = values[:, col]
+        cur = float(series[last_idx])
+        lag1 = float(series[last_idx - 1])
+        lag3 = float(series[last_idx - 3])
+        lag6 = float(series[last_idx - 6])
+        lag24 = float(series[last_idx - 24])
+
+        row.extend(
+            [
+                cur,
+                lag1,
+                lag3,
+                lag6,
+                lag24,
+                _diff(cur, lag3),
+                _diff(cur, lag6),
+                _diff(cur, lag24),
+                _at_time(values, grid_start, t1, col),
+                _at_time(values, grid_start, t2, col),
+            ]
+        )
+
+        if param == "precipitation":
+            row.extend(
+                [
+                    _nansum(series[-6:]),
+                    _nansum(series[-24:]),
+                    _nansum(series[-72:]),
+                    _nansum(series[-lb_hours:]),
+                ]
+            )
+        else:
+            row.extend(
+                [
+                    _nanmean(series[-6:]),
+                    _nanmean(series[-24:]),
+                    _nanmean(series[-72:]),
+                    _nanmean(series[-lb_hours:]),
+                ]
+            )
+
+    # Extra temperature and wind range features over 3 days and full lookback.
+    t_col = _PARAM_IDX["temperature"]
+    w_col = _PARAM_IDX["wind_speed"]
+    row.extend(
+        [
+            _nanmin(values[-72:, t_col]),
+            _nanmax(values[-72:, t_col]),
+            _nanmin(values[-lb_hours:, t_col]),
+            _nanmax(values[-lb_hours:, t_col]),
+            _nanmax(values[-72:, w_col]),
+            _nanmax(values[-lb_hours:, w_col]),
+        ]
     )
+
+    # Cyclical wind direction features (sine and cosine components).
+    wdir_rad = np.deg2rad(values[:, _PARAM_IDX["wind_direction"]])
+    wdir_sin = np.sin(wdir_rad)
+    wdir_cos = np.cos(wdir_rad)
+    for comp in (wdir_sin, wdir_cos):
+        row.extend(
+            [
+                float(comp[last_idx]),
+                float(comp[last_idx - 3]),
+                float(comp[last_idx - 6]),
+                float(comp[last_idx - 24]),
+                _nanmean(comp[-6:]),
+                _nanmean(comp[-24:]),
+            ]
+        )
+
+    # Derived dew point and temperature-minus-dew-point spread (from temperature + humidity).
+    dew_point = _dew_point_array(values[:, t_col], values[:, _PARAM_IDX["humidity"]])
+    spread = values[:, t_col] - dew_point
+    dp_cur = float(dew_point[last_idx])
+    sp_cur = float(spread[last_idx])
+    row.extend(
+        [
+            dp_cur,
+            _diff(dp_cur, float(dew_point[last_idx - 6])),
+            _diff(dp_cur, float(dew_point[last_idx - 24])),
+            sp_cur,
+            _diff(sp_cur, float(spread[last_idx - 6])),
+            _nanmean(spread[-6:]),
+        ]
+    )
+
     return np.array([row], dtype=np.float64)

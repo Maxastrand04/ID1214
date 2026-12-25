@@ -22,7 +22,7 @@ def get_weather_along_trip(latitude:float, longitude:float):
     args:
         latitude: A float, containing the latitude of the user.
         longitude: A float, containing the longitude of the user.
-    
+
     returns:
         list[dict]: A list of dicts, which are the trip segments.
 
@@ -61,7 +61,7 @@ def get_weather_along_trip(latitude:float, longitude:float):
     #    for b, coord_b in enumerate(coord_list):
     #        if (a != b and coord_a == coord_b):
     #            coord_list.remove(coord_a)
-    
+
 
     #TODO: Call SMHI API for data over last week(?) at each station
     weather_data = {}
@@ -74,13 +74,15 @@ def get_weather_along_trip(latitude:float, longitude:float):
     forecast = {}
     for i, d in enumerate(weather_data):
         fc_request = ForecastRequest(
-            target_time = "",
-            temperature = d.get("temperature"),
-            humidity = d.get("humidity"),
-            wind_speed = d.get("wind_speed"),
-            weather_code = d.get("weather_code"),
-            cloud_cover = d.get("cloud_cover"),
-            sunshine = d.get("sunshine")
+            target_time="",
+            temperature=d.get("temperature"),
+            precipitation=d.get("precipitation"),
+            wind_speed=d.get("wind_speed"),
+            sunshine=d.get("sunshine"),
+            pressure=d.get("pressure"),
+            wind_direction=d.get("wind_direction"),
+            humidity=d.get("humidity"),
+            irradiance=d.get("irradiance"),
         )
 
         fc = Forecaster()

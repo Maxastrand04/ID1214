@@ -42,6 +42,7 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
     full_data = {}
     t = datetime.datetime.now()
     for param_name, param_id in Parameter_ids.items():
+        key = param_name.lower()
         c = 0
         stations = closest_station_for_parameter(latitude, longitude, param_name)
         #print(f"Closest station: {stations[0]}")
@@ -49,7 +50,7 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
             time.sleep(0.5) #limit requests
             try:
                 station_id = station.get("id")
-                full_data[param_name] = retrieve_data(param_name, period=period, station=station_id)
+                full_data[key] = retrieve_data(param_name, period=period, station=station_id)
                 ctime = datetime.datetime.now()
                 print(f"Found {param_name} at {station_id} (try #{c}, {ctime - t}, distance: ~{round(_dist_calc(station, latitude, longitude), 4)}km)")
                 t = ctime
@@ -61,13 +62,13 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
                     continue
                 print(f"API ERROR: {e}")
                 raise
-        if (not full_data.get(param_name)):
+        if (not full_data.get(key)):
             print(f"WARNING: Parameter {param_name} could not find any station with recent data. Trying big list...")
-            big_list_result = _get_parameter_at_position_big(latitude, longitude, param_name, period, time)
-            full_data[param_name] = big_list_result.get("data")
-            if (not full_data.get(param_name)):
+            big_list_result = _get_parameter_at_position_big(latitude, longitude, param_name, period, t)
+            full_data[key] = big_list_result.get("data")
+            if (not full_data.get(key)):
                 ctime = datetime.datetime.now()
-                raise Exception(f"ERROR: missing data in field {param_name}! Tried all stations in big list. (c: {big_list_result.get("c")}, {ctime - t})")
+                raise Exception(f"ERROR: missing data in field {param_name}! Tried all stations in big list. (c: {big_list_result.get('c')}, {ctime - t})")
     return(full_data)
 
 def main():

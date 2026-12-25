@@ -1,7 +1,17 @@
-"""ML weather forecasting API for the application layer.
+"""Frozen ML weather forecasting API for the application layer.
 
 Exposes three public classes: Forecaster, ForecastRequest, and WeatherForecast.
 Everything else in this module is internal.
+
+Model development can update src/ml/features.py and overwrite src/ml/model.joblib
+without changing this interface. A saved joblib bundle may be either a dict or an
+object exposing:
+    - temperature_model: regressor with .predict(X)
+    - precipitation_model: regressor with .predict(X)
+    - rain_probability_model: classifier with .predict_proba(X)
+    - wind_speed_model: regressor with .predict(X)
+    - sunshine_model: regressor with .predict(X)
+    - lookback_days (optional int, defaults to 7)
 
 Try a prediction from the repo root:
     uv run --with scikit-learn --with numpy --with joblib python -m src.ml.forecast [hours_ahead]
@@ -22,55 +32,93 @@ from src.ml.features import build_features
 
 __all__ = ["Forecaster", "ForecastRequest", "WeatherForecast"]
 
-# Temporary: the bundle trained by the prototype TUI. Swap for a real model.joblib later.
-_PROTOTYPE_DIR = Path(__file__).resolve().parent / "prototype"
-_MODEL_PATH = _PROTOTYPE_DIR / "PROTOTYPE_MODEL_wipe_me.joblib"
+_MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SMHI_DB_PATH = _REPO_ROOT / "data" / "smhi.db"
 
 _PARAMETERS: tuple[str, ...] = (
     "temperature",
-    "humidity",
+    "precipitation",
     "wind_speed",
-    "weather_code",
-    "cloud_cover",
     "sunshine",
+    "pressure",
+    "wind_direction",
+    "humidity",
+    "irradiance",
 )
 
 
 class Forecaster:
+    """Loads a trained forecast bundle and predicts WeatherForecast from a ForecastRequest."""
+
     def __init__(self, model_path: Path = _MODEL_PATH) -> None:
         self._bundle = _load_bundle(model_path)
 
     @property
     def lookback_days(self) -> int:
-        return int(getattr(self._bundle, "lookback_days", 7))
+        return int(_bundle_get(self._bundle, "lookback_days", default=7))
 
     def predict(self, request: ForecastRequest) -> WeatherForecast:
         features = build_features(request, lookback_days=self.lookback_days)
         target_hour = request.target_time.replace(minute=0, second=0, microsecond=0)
 
-        pred_temp = float(self._bundle.temperature_model.predict(features)[0])
-        pred_wind = float(np.clip(self._bundle.wind_speed_model.predict(features)[0], 0.0, None))
-        pred_sun = float(np.clip(self._bundle.sunshine_model.predict(features)[0], 0.0, 3600.0))
-        pred_cond = str(self._bundle.condition_model.predict(features)[0])
+        temp_model = _bundle_get(self._bundle, "temperature_model")
+        precip_model = _bundle_get(self._bundle, "precipitation_model")
+        rain_prob_model = _bundle_get(self._bundle, "rain_probability_model")
+        wind_model = _bundle_get(self._bundle, "wind_speed_model")
+        sun_model = _bundle_get(self._bundle, "sunshine_model")
+
+        pred_temp = float(temp_model.predict(features)[0])
+        pred_precip = float(np.clip(precip_model.predict(features)[0], 0.0, None))
+        pred_rain_prob = float(np.clip(_predict_positive_proba(rain_prob_model, features), 0.0, 1.0))
+        pred_wind = float(np.clip(wind_model.predict(features)[0], 0.0, None))
+        pred_sun = float(np.clip(sun_model.predict(features)[0], 0.0, 3600.0))
 
         return WeatherForecast(
             target_time=target_hour,
             temperature=pred_temp,
+            precipitation=pred_precip,
+            rain_probability=pred_rain_prob,
             wind_speed=pred_wind,
             sunshine=pred_sun,
-            condition=pred_cond,
         )
 
 
 def _load_bundle(model_path: Path) -> Any:
-    # The prototype pickled its ForecastBundle as `pipeline.ForecastBundle`,
-    # so unpickling needs the prototype folder on the import path.
-    if str(_PROTOTYPE_DIR) not in sys.path:
-        sys.path.insert(0, str(_PROTOTYPE_DIR))
-    return joblib.load(model_path)
+    path = Path(model_path)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Trained model bundle not found at {path}. "
+            "Train and save model.joblib before running Forecaster."
+        )
+    return joblib.load(path)
+
+
+def _bundle_get(bundle: Any, key: str, default: Any = None) -> Any:
+    if isinstance(bundle, dict):
+        if key in bundle:
+            return bundle[key]
+        if default is not None:
+            return default
+        raise KeyError(f"Model bundle is missing required key '{key}'.")
+    if hasattr(bundle, key):
+        return getattr(bundle, key)
+    if default is not None:
+        return default
+    raise AttributeError(f"Model bundle is missing required attribute '{key}'.")
+
+
+def _predict_positive_proba(model: Any, features: np.ndarray) -> float:
+    proba = model.predict_proba(features)[0]
+    classes = getattr(model, "classes_", None)
+    if classes is not None:
+        class_list = list(classes)
+        if 1 in class_list:
+            return float(proba[class_list.index(1)])
+        if True in class_list:
+            return float(proba[class_list.index(True)])
+    return float(proba[-1])
 
 
 def _parse_utc(ts: str) -> datetime:
@@ -105,12 +153,13 @@ def main() -> None:
     request = _request_from_db(hours_ahead, forecaster.lookback_days)
     fc = forecaster.predict(request)
 
-    print(f"Model:       {_MODEL_PATH.name} ({forecaster.lookback_days}d lookback)")
-    print(f"Target time: {fc.target_time.isoformat()} ({hours_ahead}h ahead)")
-    print(f"Temperature: {fc.temperature:.1f} C")
-    print(f"Wind speed:  {fc.wind_speed:.1f} m/s")
-    print(f"Sunshine:    {fc.sunshine / 60:.0f} min/h")
-    print(f"Condition:   {fc.condition}")
+    print(f"Model:            {_MODEL_PATH.name} ({forecaster.lookback_days}d lookback)")
+    print(f"Target time:      {fc.target_time.isoformat()} ({hours_ahead}h ahead)")
+    print(f"Temperature:      {fc.temperature:.1f} C")
+    print(f"Precipitation:    {fc.precipitation:.2f} mm/h")
+    print(f"Rain probability: {fc.rain_probability * 100:.0f}%")
+    print(f"Wind speed:       {fc.wind_speed:.1f} m/s")
+    print(f"Sunshine:         {fc.sunshine / 60:.0f} min/h")
 
 
 if __name__ == "__main__":

@@ -18,11 +18,13 @@ DATASET_SCHEMA_PATH = Path(__file__).parent / "dataset_schema.sql"
 # Same names as the keys in retrieval.Parameters, and the same as the feature columns.
 FEATURES = (
     "temperature",
-    "humidity",
+    "precipitation",
     "wind_speed",
-    "weather_code",
-    "cloud_cover",
     "sunshine",
+    "pressure",
+    "wind_direction",
+    "humidity",
+    "irradiance",
 )
 
 # Seed data is measured around KTH. Other areas will get their own location string.
@@ -31,9 +33,9 @@ DATASET_LOCATION = "KTH"
 SELECT_OBSERVATIONS = "SELECT parameter, observed_at, value FROM observation"
 
 INSERT_DATASET_ROW = """
-    INSERT INTO observation (location, observed_at, temperature, humidity, wind_speed,
-                             weather_code, cloud_cover, sunshine)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO observation (location, observed_at, temperature, precipitation, wind_speed,
+                             sunshine, pressure, wind_direction, humidity, irradiance)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 

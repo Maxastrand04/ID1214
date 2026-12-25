@@ -25,7 +25,7 @@ def get_weather_along_trip(latitude:float, longitude:float):
     args:
         latitude: A float, containing the latitude of the user.
         longitude: A float, containing the longitude of the user.
-    
+
     returns:
         list[dict]: A list of dicts, which are the trip segments.
 
@@ -62,31 +62,31 @@ def get_weather_along_trip(latitude:float, longitude:float):
     
 
     #TODO: Call SMHI API for data over last week(?) at each station
-    forecast = {}
     for coord, value in coord_list.items():
         print(coord)
         lat, long = coord.split(":")
         weather = get_weather_at_position(float(lat), float(long), period="latest-months")
 
         fc_request = ForecastRequest(
-            target_time = "",
-            temperature = weather.get("temperature"),
-            humidity = weather.get("humidity"),
-            wind_speed = weather.get("wind_speed"),
-            weather_code = weather.get("weather_code"),
-            cloud_cover = weather.get("cloud_cover"),
-            sunshine = weather.get("sunshine")
+            target_time="",
+            temperature=d.get("temperature"),
+            precipitation=d.get("precipitation"),
+            wind_speed=d.get("wind_speed"),
+            sunshine=d.get("sunshine"),
+            pressure=d.get("pressure"),
+            wind_direction=d.get("wind_direction"),
+            humidity=d.get("humidity"),
+            irradiance=d.get("irradiance"),
         )
 
         #TODO: Call AI program for weather prediction at those points, with the data
         fc = Forecaster()
         print(f"Forecasting...")
-        forecast[coord] = fc.predict(fc_request)
+        coord_list[coord] = fc.predict(fc_request)
 
     #TODO: Return predicted data, not just the SL trip.
     for i, leg in enumerate(sl_trip):
-        leg["origin_forecast"] = forecast[i * 2]
-        leg["destination_forecast"] = forecast[(i * 2) + 1]
+        #TODO: Check what coordinate is correct for each stop, and get forecasted weather data.
 
     return sl_trip
 

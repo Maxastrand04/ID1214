@@ -20,29 +20,32 @@ SMALL_STATION_LIST_PATH = "src/external/smhi_stations_small.json" #prefer this!
 Stations: dict[str, int] = {
     "Observatoriekullen_A": 98230,
     "Bromma": 97200,
-    "Berga": 98040,
-    "Stockholm_sol": 98735
-
+    "Tullinge": 97100,
+    "Stockholm_sol": 98735,
 }
 
 Parameter_ids: dict[str, int] = {
     "Temperature": 1,
-    "Humidity": 6,
+    "Precipitation": 7,
     "Wind_speed": 4,
-    "Weather_code": 13,
-    "Cloud_cover": 16,
-    "Sunshine": 10
+    "Sunshine": 10,
+    "Pressure": 9,
+    "Wind_direction": 3,
+    "Humidity": 6,
+    "Irradiance": 11,
 }
 # parameter_id
 
 # (name, parameter_id, station_id)
 Parameters: dict[str, list] = {
-    "temperature":[ Parameter_ids["Temperature"], Stations["Observatoriekullen_A"] ],
-    "humidity":[ Parameter_ids["Humidity"], Stations["Observatoriekullen_A"] ],
-    "wind_speed":[ Parameter_ids["Wind_speed"], Stations["Bromma"] ],
-    "weather_code":[ Parameter_ids["Weather_code" ], Stations["Bromma"] ],
-    "cloud_cover":[ Parameter_ids["Cloud_cover" ], Stations["Berga"] ],
-    "sunshine":[ Parameter_ids["Sunshine"], Stations["Stockholm_sol"] ],
+    "temperature": [Parameter_ids["Temperature"], Stations["Observatoriekullen_A"]],
+    "precipitation": [Parameter_ids["Precipitation"], Stations["Tullinge"]],
+    "wind_speed": [Parameter_ids["Wind_speed"], Stations["Bromma"]],
+    "sunshine": [Parameter_ids["Sunshine"], Stations["Stockholm_sol"]],
+    "pressure": [Parameter_ids["Pressure"], Stations["Bromma"]],
+    "wind_direction": [Parameter_ids["Wind_direction"], Stations["Bromma"]],
+    "humidity": [Parameter_ids["Humidity"], Stations["Observatoriekullen_A"]],
+    "irradiance": [Parameter_ids["Irradiance"], Stations["Stockholm_sol"]],
 }
 
 def closest_station_for_parameter(latitude, longitude, parameter, big: bool=False):
@@ -59,7 +62,15 @@ def closest_station_for_parameter(latitude, longitude, parameter, big: bool=Fals
         A sorted list of the stations by distance.
     """
 
-    parameter_id = Parameter_ids[parameter]
+    parameter_key = parameter.lower()
+    if parameter in Parameter_ids:
+        parameter_id = Parameter_ids[parameter]
+    elif parameter_key in Parameters:
+        parameter_id = Parameters[parameter_key][0]
+    else:
+        raise InvalidParameterError(
+            f"Unknown parameter '{parameter}'. Available: {', '.join(Parameters)}"
+        )
     if (big == True): #Big should only be called if no station is found for small!
         with open(BIG_STATION_LIST_PATH, "r") as station_list_file:
             stations = json.load(station_list_file)[f"{parameter_id}"]

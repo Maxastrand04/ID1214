@@ -69,14 +69,14 @@ def get_weather_along_trip(latitude:float, longitude:float):
 
         fc_request = ForecastRequest(
             target_time="",
-            temperature=d.get("temperature"),
-            precipitation=d.get("precipitation"),
-            wind_speed=d.get("wind_speed"),
-            sunshine=d.get("sunshine"),
-            pressure=d.get("pressure"),
-            wind_direction=d.get("wind_direction"),
-            humidity=d.get("humidity"),
-            irradiance=d.get("irradiance"),
+            temperature=weather.get("temperature"),
+            precipitation=weather.get("precipitation"),
+            wind_speed=weather.get("wind_speed"),
+            sunshine=weather.get("sunshine"),
+            pressure=weather.get("pressure"),
+            wind_direction=weather.get("wind_direction"),
+            humidity=weather.get("humidity"),
+            irradiance=weather.get("irradiance"),
         )
 
         #TODO: Call AI program for weather prediction at those points, with the data
@@ -87,7 +87,10 @@ def get_weather_along_trip(latitude:float, longitude:float):
     #TODO: Return predicted data, not just the SL trip.
     for i, leg in enumerate(sl_trip):
         #TODO: Check what coordinate is correct for each stop, and get forecasted weather data.
-
+        origin_coords = _round_coordiantes(leg.get("origin_coords"))
+        destination_coords = _round_coordiantes(leg.get("destination_coords"))
+        leg["origin_forecast"] = coord_list[origin_coords]
+        leg["destination_forecast"] = coord_list[destination_coords]
     return sl_trip
 
 

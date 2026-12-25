@@ -46,7 +46,7 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
         stations = closest_station_for_parameter(latitude, longitude, param_name)
         #print(f"Closest station: {stations[0]}")
         for station in stations:
-            time.sleep(0.5) #limit requests
+            time.sleep(0.1) #limit requests
             try:
                 station_id = station.get("id")
                 full_data[param_name] = retrieve_data(param_name, period=period, station=station_id)
@@ -63,7 +63,7 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
                 raise
         if (not full_data.get(param_name)):
             print(f"WARNING: Parameter {param_name} could not find any station with recent data. Trying big list...")
-            big_list_result = _get_parameter_at_position_big(latitude, longitude, param_name, period, time)
+            big_list_result = _get_parameter_at_position_big(latitude, longitude, param_name, period, t)
             full_data[param_name] = big_list_result.get("data")
             if (not full_data.get(param_name)):
                 ctime = datetime.datetime.now()

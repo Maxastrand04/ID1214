@@ -4,15 +4,18 @@ from src.ml.dataclass import ForecastRequest
 from src.ml.forecast import Forecaster, ForecastRequest
 from src.backend.smhi_connection import get_weather_at_position
 
-def _get_pos(latitude:float, longitude:float):
+def _round_coordiantes(coordinates, accuracy=4):
     """
-    UNUSED!
-    Gets position of current user, and converts to coordinates.
+    Gets position of a coordinate, and rounds it, for lowering API calls.
+    Lower value => less API calls (theoretically), but less accuracy.
 
     Returns:
         [x, y].
     """
-    return([longitude, latitude])
+    lat = round(coordinates[0], accuracy)
+    long = round(coordinates[1], accuracy)
+    t = f"{lat}:{long}"
+    return(t)
 
 def get_weather_along_trip(latitude:float, longitude:float):
     """
@@ -49,43 +52,36 @@ def get_weather_along_trip(latitude:float, longitude:float):
         raise
 
     #print_trip_short(sl_trip)
-    coord_list = []
+    coord_list = {}
     for leg in sl_trip:
-        origin_coords = leg.get("origin_coords")
-        destination_coords = leg.get("destination_coords")
+        origin_coords = _round_coordiantes(leg.get("origin_coords"))
+        destination_coords = _round_coordiantes(leg.get("destination_coords"))
         #print(f"Origin coordinates: {origin_coords} | Destination coordinates: {destination_coords}")
-        coord_list.append(origin_coords)
-        coord_list.append(destination_coords)
-
-    #for a, coord_a in enumerate(coord_list):
-    #    for b, coord_b in enumerate(coord_list):
-    #        if (a != b and coord_a == coord_b):
-    #            coord_list.remove(coord_a)
+        coord_list[origin_coords] = {}
+        coord_list[destination_coords] = {}
     
 
     #TODO: Call SMHI API for data over last week(?) at each station
-    weather_data = {}
-    for i, coord in enumerate(coord_list):
-        weather_data[i] = get_weather_at_position(coord[0], coord[1], period="latest-months") #0 is lat, 1 is long.
-
-    print(f"Data for weather successfully gotten: {weather_data}")
-
-    #TODO: Call AI program for weather prediction at those points, with the data
     forecast = {}
-    for i, d in enumerate(weather_data):
+    for coord, value in coord_list.items():
+        print(coord)
+        lat, long = coord.split(":")
+        weather = get_weather_at_position(float(lat), float(long), period="latest-months")
+
         fc_request = ForecastRequest(
             target_time = "",
-            temperature = d.get("temperature"),
-            humidity = d.get("humidity"),
-            wind_speed = d.get("wind_speed"),
-            weather_code = d.get("weather_code"),
-            cloud_cover = d.get("cloud_cover"),
-            sunshine = d.get("sunshine")
+            temperature = weather.get("temperature"),
+            humidity = weather.get("humidity"),
+            wind_speed = weather.get("wind_speed"),
+            weather_code = weather.get("weather_code"),
+            cloud_cover = weather.get("cloud_cover"),
+            sunshine = weather.get("sunshine")
         )
 
+        #TODO: Call AI program for weather prediction at those points, with the data
         fc = Forecaster()
-        print(f"Forecasting for index {i}...")
-        forecast[i] = fc.predict(fc_request)
+        print(f"Forecasting...")
+        forecast[coord] = fc.predict(fc_request)
 
     #TODO: Return predicted data, not just the SL trip.
     for i, leg in enumerate(sl_trip):

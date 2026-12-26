@@ -2,3 +2,6 @@
 data/
 __pycache__/
 prototype/
+
+#frontend
+node_modules/

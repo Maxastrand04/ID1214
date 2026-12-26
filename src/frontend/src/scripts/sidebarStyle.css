@@ -1,0 +1,80 @@
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 75px;
+    background-color: #3133ad;
+    padding: 0.4rem 0.4rem 1rem 0.4rem;
+    transition: all 0.5s ease;
+    border-right: 2.5px solid #cad0ea;
+    border-radius: 0px 10px 10px 0px;
+    display: flex;
+    flex-direction: column;
+    z-index: 99999999;
+}
+
+.sidebar.extended {
+    width: 15%;
+    min-width: 220px;
+}
+
+.homeButton {
+    width: 55px;
+    aspect-ratio: 1 / 1;
+    background-color: #3133ad;
+    border: 1px solid #cad0ea;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    margin-bottom: 1rem;
+}
+
+.homeButton img {
+    width: 100%;
+    object-fit: contain;
+}
+
+.sidebarButton {
+    width: 52.5px;
+    height: 52.5px;
+    margin-bottom: 1rem;
+    border-radius: 25%;
+    background-color: #3133ad;
+    border: 2.5px solid #cad0ea;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 0.25rem;
+}
+
+.sidebar.extended .sidebarButton {
+    width: 100%;
+    border-radius: 5% / 25%;
+}
+
+.hamburgerButton {
+    width: 52.5px;
+    aspect-ratio: 1 / 1;
+    border-radius: 25%;
+    margin-bottom: 1rem;
+    background-color: #3133ad;
+    border: none;
+    cursor: pointer;
+}
+
+.homeContainer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.homeContainer p {
+    margin-top: -1rem;
+    margin-left: 1rem;
+}

@@ -23,13 +23,14 @@ def _find_stop(coordinates: str):
     response.raise_for_status()
     return response.json()
 
-def _get_journey(origin: str, destination: str):
+def _get_journey(origin: str, destination: str, time: str="0800"):
     """
     Fetches an SL journey between two geological points.
     
     args:
         origin: The starting point coordinates
         destination: The end point
+        time: the time to arrive by. used to get earlier trips if needed.
     
     returns:
 
@@ -42,7 +43,7 @@ def _get_journey(origin: str, destination: str):
         "name_destination": f"{destination}",
         "calc_number_of_trips": 3,
         "gen_c": False,
-        "itd_time": "0800",
+        "itd_time": time,
         "itd_arrival_departure": "arr"
     }
     response = requests.get(url, params=params)
@@ -116,6 +117,27 @@ def print_trip_summary(trip):
     print(f"Origin: {trip[0].get("origin")} | {departure[0]} {departure[1].split("Z")[0]}")
     print(f"Destination: {trip[-1].get("destination")} | {arrival[0]} {arrival[1].split("Z")[0]}")
 
+def _check_journeys(x_coordinate, y_coordinate, time="0800"):
+    journeys = _parse_journey_json(_get_journey(f"{x_coordinate}:{y_coordinate}", "9091001001009600", time)) #9091001001009600 => Östra Stations ID
+    candidate = -1
+    best_time = -1
+    for i, journey in enumerate(journeys):
+        arrival = journey[-1].get("arrival").split("T")[1].split("Z")[0]
+        arrival_time = int(arrival.replace(":", ""))
+        if (arrival_time < 80000):
+            if (candidate == -1 or best_time < arrival_time):
+                candidate = i
+                best_time = arrival_time
+    if (candidate != -1 and best_time < 80000):
+        #s = f"{best_time:06d}"
+        #timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
+        #print(f"Trip {candidate} has been selected, with an arrival time of {timestring}")
+        #print(f"Selected trip:")
+        #print_trip_summary(journeys[candidate])
+        return({"result": journeys[candidate]})
+    else:
+        return({"result": "NULL"})
+
 def find_trip(x_coordinate: str, y_coordinate: str):
     """
     Finds the best SL trip from given coordinates to Östra Station, the closest station to KTH.
@@ -152,29 +174,17 @@ def find_trip(x_coordinate: str, y_coordinate: str):
         nearest_stop = _find_stop(f"{x}:{y}")
         if nearest_stop.get("locations")[0].get("name") == "$UNKNOWN_POINT$":
             raise JourneyError(f"Coordinates are outside of SL zone, SL could not correlate coordinates ({x}:{y}) to a valid place.", html_status=400)
-        journeys = _parse_journey_json(_get_journey(f"{x_coordinate}:{y_coordinate}", "9091001001009600")) #9091001001009600 => Östra Stations ID
-        candidate = -1
-        best_time = -1
-        for i, journey in enumerate(journeys):
-            arrival = journey[-1].get("arrival").split("T")[1].split("Z")[0]
-            arrival_time = int(arrival.replace(":", ""))
-            if (arrival_time < 80000):
-                if (candidate == -1 or best_time < arrival_time):
-                    candidate = i
-                    best_time = arrival_time
-        if (candidate != -1 and best_time < 80000):
-            #s = f"{best_time:06d}"
-            #timestring = f"{s[:2]}:{s[2:4]}:{s[4:]}"
-            #print(f"Trip {candidate} has been selected, with an arrival time of {timestring}")
-            #print(f"Selected trip:")
-            #print_trip_summary(journeys[candidate])
-            return(journeys[candidate])
-        else:
-            #print(f"No trips found earlier than 08:00.")
-            raise JourneyError("No available trip found that will arrive before 08:00", html_status=500)
+        journey = _check_journeys(x_coordinate, y_coordinate).get("result")
+        if (journey == "NULL"):
+            print(f"WARN: No trips found earlier than 08:00. Trying earlier trips...")
+            journey = _check_journeys(x_coordinate, y_coordinate, "0730").get("result")
+            if (journey == "NULL"):
+                raise JourneyError("No available trip found that will arrive before 08:00", html_status=500)
+        print_trip_short(journey)
+        return(journey)
     except JourneyError:
-        #print(f"Error occured while fetching SL trip from Long {x_coordinate}: Lat{y_coordinate}: [{e}]")
-        raise
+            #print(f"Error occured while fetching SL trip from Long {x_coordinate}: Lat{y_coordinate}: [{e}]")
+            raise
 
 
 

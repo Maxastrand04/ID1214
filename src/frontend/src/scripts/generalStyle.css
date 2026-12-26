@@ -1,0 +1,142 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #1b1b1b;
+}
+
+.mainContent {
+    position: relative;
+    min-height: 100vh;
+    top: 0;
+    left: 125px;
+    transition: all 0.5s ease;
+    width: calc(100% - 125px);
+    padding: 1rem;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.mainContent table {
+    position: fixed;
+    bottom: 2vh;
+    left: calc(70px + 5vw);
+    width: 90vw;
+}
+
+.mainContent td {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.rainbowGradient {
+    background: linear-gradient(
+        90deg,
+        #ff0000 0%,
+        #ff6a00 6.25%,
+        #fed90f 12.5%,
+        #70ff00 18.75%,
+        #00d8ff 25%,
+        #0f1bfe 31.25%,
+        #7800ff 37.5%,
+        #ed00ff 43.75%,
+        #ff0000 50%,
+        #ff6a00 56.25%,
+        #fed90f 62.5%,
+        #70ff00 68.75%,
+        #00d8ff 75%,
+        #0f1bfe 81.25%,
+        #7800ff 87.5%,
+        #ed00ff 93.75%,
+        #ff0000 100%
+    );
+
+    background-size: 200% 100%;
+
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+
+    animation: rainbowGradient 5s linear infinite;
+}
+
+@keyframes rainbowGradient {
+    from {
+        background-position: 0% center;
+    }
+    to {
+        background-position: 100% center;
+    }
+}
+
+
+.blueGradient {
+    background: linear-gradient(
+        90deg,
+        #3133ad 0%,
+        #457caf 25%,
+        #3133ad 50%,
+        #457caf 75%,
+        #3133ad 100%
+    );
+
+    background-size: 200% 100%;
+
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+
+    animation: orangeGradient 5s linear infinite;
+}
+
+@keyframes orangeGradient {
+    from {
+        background-position: 0% center;
+    }
+    to {
+        background-position: 100% center;
+    }
+}
+
+.bigText {
+    font-size: 4rem;
+}
+
+.mediumText {
+    font-size: 2rem;
+}
+
+.smallText {
+    font-size: 1rem;
+}
+
+.lmabt {
+    color: black;
+}
+
+.lmawt {
+    color: #cad0ea;
+}
+
+.title {
+    margin-top: 4rem;
+    margin-bottom: 4rem;
+}
+
+.circularImage {
+    border-radius: 50%;
+}
+
+.bigButton {
+    border-radius: 10pt;
+    margin: 1vw;
+    padding: 1vw;
+    background-color: #cad0ea;
+}

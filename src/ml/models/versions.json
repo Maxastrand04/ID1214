@@ -1,0 +1,160 @@
+{
+  "latest": "1.0.0",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "n_features": 128,
+      "config": {
+        "lookback_days": 7,
+        "max_iter": 200,
+        "max_depth": 6,
+        "learning_rate": 0.08,
+        "min_samples_leaf": 30,
+        "l2_regularization": 1.0,
+        "random_state": 42
+      },
+      "val_scores": {
+        "temperature": {
+          "all": {
+            "mae": 1.4413,
+            "persistence": 2.4192,
+            "gain_pct": 40.4
+          },
+          "1h": {
+            "mae": 0.8653,
+            "persistence": 0.5013,
+            "gain_pct": -72.6
+          },
+          "6h": {
+            "mae": 1.2054,
+            "persistence": 2.1811,
+            "gain_pct": 44.7
+          },
+          "12h": {
+            "mae": 1.4252,
+            "persistence": 3.1119,
+            "gain_pct": 54.2
+          },
+          "24h": {
+            "mae": 1.8196,
+            "persistence": 2.1117,
+            "gain_pct": 13.8
+          }
+        },
+        "precipitation": {
+          "all": {
+            "mae": 0.0861,
+            "persistence": 0.1031,
+            "gain_pct": 16.5
+          },
+          "1h": {
+            "mae": 0.0622,
+            "persistence": 0.052,
+            "gain_pct": -19.5
+          },
+          "6h": {
+            "mae": 0.0871,
+            "persistence": 0.1041,
+            "gain_pct": 16.3
+          },
+          "12h": {
+            "mae": 0.0792,
+            "persistence": 0.0944,
+            "gain_pct": 16.0
+          },
+          "24h": {
+            "mae": 0.0948,
+            "persistence": 0.1131,
+            "gain_pct": 16.1
+          }
+        },
+        "wind_speed": {
+          "all": {
+            "mae": 1.1588,
+            "persistence": 1.5892,
+            "gain_pct": 27.1
+          },
+          "1h": {
+            "mae": 0.8251,
+            "persistence": 0.7081,
+            "gain_pct": -16.5
+          },
+          "6h": {
+            "mae": 1.0275,
+            "persistence": 1.3908,
+            "gain_pct": 26.1
+          },
+          "12h": {
+            "mae": 1.2181,
+            "persistence": 1.856,
+            "gain_pct": 34.4
+          },
+          "24h": {
+            "mae": 1.3469,
+            "persistence": 1.7026,
+            "gain_pct": 20.9
+          }
+        },
+        "sunshine": {
+          "all": {
+            "mae": 531.2971,
+            "persistence": 921.0431,
+            "gain_pct": 42.3
+          },
+          "1h": {
+            "mae": 353.6208,
+            "persistence": 288.1388,
+            "gain_pct": -22.7
+          },
+          "6h": {
+            "mae": 522.429,
+            "persistence": 971.2308,
+            "gain_pct": 46.2
+          },
+          "12h": {
+            "mae": 533.2216,
+            "persistence": 1182.2784,
+            "gain_pct": 54.9
+          },
+          "24h": {
+            "mae": 583.9921,
+            "persistence": 595.5075,
+            "gain_pct": 1.9
+          }
+        },
+        "rain_probability": {
+          "all": {
+            "brier": 0.0536,
+            "persistence": 0.0997,
+            "gain_pct": 46.2,
+            "roc_auc": 0.7642
+          },
+          "1h": {
+            "brier": 0.0387,
+            "persistence": 0.044,
+            "gain_pct": 12.0,
+            "roc_auc": 0.9105
+          },
+          "6h": {
+            "brier": 0.0469,
+            "persistence": 0.0891,
+            "gain_pct": 47.4,
+            "roc_auc": 0.8405
+          },
+          "12h": {
+            "brier": 0.0532,
+            "persistence": 0.1054,
+            "gain_pct": 49.5,
+            "roc_auc": 0.747
+          },
+          "24h": {
+            "brier": 0.0571,
+            "persistence": 0.1102,
+            "gain_pct": 48.2,
+            "roc_auc": 0.6343
+          }
+        }
+      }
+    }
+  ]
+}

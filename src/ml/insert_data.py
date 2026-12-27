@@ -1,6 +1,6 @@
 """Download all SMHI observations and store them in a local SQLite database.
 
-Run with: python3 -m src.insert_data (from the repo root)
+Run with: python3 -m src.ml.insert_data (from the repo root)
 Safe to re-run: readings that are already stored get updated, not duplicated.
 """
 
@@ -11,8 +11,8 @@ from pathlib import Path
 from src.errors.insert_dataError import DatabaseConnectionError, EmptyParameterDictError
 from src.external.retrieval import Parameters, retrieve_archive, retrieve_data
 
-SCHEMA_PATH = Path(__file__).parent / "schema.sql"
-DATABASE_PATH = Path(__file__).parent.parent / "data" / "smhi.db"
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "smhi.db"
 MIN_OBSERVED_AT = datetime(1996, 10, 1, tzinfo=timezone.utc)
 
 UPSERT_OBSERVATION = """
@@ -39,7 +39,7 @@ def insert_observations(connection, parameter_name, rows):
         (
             (parameter_name, station_id, row["date"].isoformat(" "), float(row["value"]), row["quality"])
             for row in rows
-            if row["date"] >= MIN_OBSERVED_AT
+            if row["date"] >= MIN_OBSERVED_AT and row["value"] not in (None, "")
         ),
     )
 

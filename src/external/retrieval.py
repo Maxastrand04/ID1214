@@ -22,6 +22,7 @@ Stations: dict[str, int] = {
     "Bromma": 97200,
     "Tullinge": 97100,
     "Stockholm_sol": 98735,
+    "Adelsö A": 97280,
 }
 
 Parameter_ids: dict[str, int] = {
@@ -39,7 +40,7 @@ Parameter_ids: dict[str, int] = {
 # (name, parameter_id, station_id)
 Parameters: dict[str, list] = {
     "temperature": [Parameter_ids["Temperature"], Stations["Observatoriekullen_A"]],
-    "precipitation": [Parameter_ids["Precipitation"], Stations["Tullinge"]],
+    "precipitation": [Parameter_ids["Precipitation"], Stations["Adelsö A"]],
     "wind_speed": [Parameter_ids["Wind_speed"], Stations["Bromma"]],
     "sunshine": [Parameter_ids["Sunshine"], Stations["Stockholm_sol"]],
     "pressure": [Parameter_ids["Pressure"], Stations["Bromma"]],

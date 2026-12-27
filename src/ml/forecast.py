@@ -3,36 +3,41 @@
 Exposes three public classes: Forecaster, ForecastRequest, and WeatherForecast.
 Everything else in this module is internal.
 
-Model development can update src/ml/features.py and overwrite src/ml/model.joblib
-without changing this interface. A saved joblib bundle may be either a dict or an
-object exposing:
+Model development can update src/ml/features.py, save a new x.y.z model under
+src/ml/models/, and update DEFAULT_MODEL_VERSION without changing this interface.
+A saved joblib bundle may be either a dict or an object exposing:
     - temperature_model: regressor with .predict(X)
     - precipitation_model: regressor with .predict(X)
     - rain_probability_model: classifier with .predict_proba(X)
     - wind_speed_model: regressor with .predict(X)
     - sunshine_model: regressor with .predict(X)
     - lookback_days (optional int, defaults to 7)
+    - feature_names (optional sequence of str, checked against features.py on load)
 
 Try a prediction from the repo root:
-    uv run --with scikit-learn --with numpy --with joblib python -m src.ml.forecast [hours_ahead]
+    .venv/bin/python -m src.ml.forecast [hours_ahead] [--version 1.0.0]
 """
 
-import sqlite3
-import sys
+import argparse
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
+import sqlite3
 from typing import Any
 
 import joblib
 import numpy as np
 
 from src.ml.dataclass import ForecastRequest, WeatherForecast
-from src.ml.features import build_features
+from src.ml.features import build_features, feature_names
 
-__all__ = ["Forecaster", "ForecastRequest", "WeatherForecast"]
+__all__ = ["DEFAULT_MODEL_VERSION", "Forecaster", "ForecastRequest", "WeatherForecast"]
 
-_MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
+DEFAULT_MODEL_VERSION = "1.0.0"
+
+_MODELS_DIR = Path(__file__).resolve().parent / "models"
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SMHI_DB_PATH = _REPO_ROOT / "data" / "smhi.db"
@@ -50,10 +55,26 @@ _PARAMETERS: tuple[str, ...] = (
 
 
 class Forecaster:
-    """Loads a trained forecast bundle and predicts WeatherForecast from a ForecastRequest."""
+    """Loads a versioned forecast bundle and predicts WeatherForecast from a ForecastRequest."""
 
-    def __init__(self, model_path: Path = _MODEL_PATH) -> None:
-        self._bundle = _load_bundle(model_path)
+    def __init__(
+        self,
+        version: str = DEFAULT_MODEL_VERSION,
+        model_path: Path | None = None,
+    ) -> None:
+        resolved_path = Path(model_path) if model_path is not None else _version_to_path(version)
+        self._model_path = resolved_path
+        self._bundle = _load_bundle(resolved_path)
+        self._version = str(_bundle_get(self._bundle, "version", default=version))
+        _validate_bundle_features(self._bundle, self.lookback_days, self._version)
+
+    @property
+    def version(self) -> str:
+        return self._version
+
+    @property
+    def model_path(self) -> Path:
+        return self._model_path
 
     @property
     def lookback_days(self) -> int:
@@ -85,12 +106,20 @@ class Forecaster:
         )
 
 
+def _version_to_path(version: str) -> Path:
+    if not _VERSION_RE.match(version):
+        raise ValueError(
+            f"Invalid model version '{version}'. Expected 'x.y.z' format such as '1.0.0'."
+        )
+    return _MODELS_DIR / f"{version}.joblib"
+
+
 def _load_bundle(model_path: Path) -> Any:
     path = Path(model_path)
     if not path.is_file():
         raise FileNotFoundError(
             f"Trained model bundle not found at {path}. "
-            "Train and save model.joblib before running Forecaster."
+            "Train and save a versioned model with `python -m src.ml.train` first."
         )
     return joblib.load(path)
 
@@ -107,6 +136,20 @@ def _bundle_get(bundle: Any, key: str, default: Any = None) -> Any:
     if default is not None:
         return default
     raise AttributeError(f"Model bundle is missing required attribute '{key}'.")
+
+
+def _validate_bundle_features(bundle: Any, lookback_days: int, version: str) -> None:
+    saved_names = _bundle_get(bundle, "feature_names", default=())
+    if not saved_names:
+        return
+    saved_tuple = tuple(saved_names)
+    current_tuple = feature_names(lookback_days)
+    if saved_tuple != current_tuple:
+        raise ValueError(
+            f"Model version '{version}' expects {len(saved_tuple)} features, "
+            f"which does not match current src/ml/features.py ({len(current_tuple)} features). "
+            "Update DEFAULT_MODEL_VERSION or train a model for the current feature vector."
+        )
 
 
 def _predict_positive_proba(model: Any, features: np.ndarray) -> float:
@@ -148,13 +191,20 @@ def _request_from_db(hours_ahead: int, lookback_days: int) -> ForecastRequest:
 
 
 def main() -> None:
-    hours_ahead = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    forecaster = Forecaster()
-    request = _request_from_db(hours_ahead, forecaster.lookback_days)
+    parser = argparse.ArgumentParser(description="Run a smoke forecast from data/smhi.db.")
+    parser.add_argument("hours_ahead", nargs="?", type=int, default=1)
+    parser.add_argument("--version", type=str, default=DEFAULT_MODEL_VERSION)
+    args = parser.parse_args()
+
+    forecaster = Forecaster(version=args.version)
+    request = _request_from_db(args.hours_ahead, forecaster.lookback_days)
     fc = forecaster.predict(request)
 
-    print(f"Model:            {_MODEL_PATH.name} ({forecaster.lookback_days}d lookback)")
-    print(f"Target time:      {fc.target_time.isoformat()} ({hours_ahead}h ahead)")
+    print(
+        f"Model:            {forecaster.version} ({forecaster.model_path.name}, "
+        f"{forecaster.lookback_days}d lookback)"
+    )
+    print(f"Target time:      {fc.target_time.isoformat()} ({args.hours_ahead}h ahead)")
     print(f"Temperature:      {fc.temperature:.1f} C")
     print(f"Precipitation:    {fc.precipitation:.2f} mm/h")
     print(f"Rain probability: {fc.rain_probability * 100:.0f}%")

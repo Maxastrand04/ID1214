@@ -29,6 +29,7 @@ from typing import Any
 import joblib
 import numpy as np
 
+from src.ml.clothes_selector import clothes_selector
 from src.ml.dataclass import ForecastRequest, WeatherForecast
 from src.ml.features import build_features, feature_names
 
@@ -80,7 +81,7 @@ class Forecaster:
     def lookback_days(self) -> int:
         return int(_bundle_get(self._bundle, "lookback_days", default=7))
 
-    def predict(self, request: ForecastRequest) -> WeatherForecast:
+    def predict(self, request: ForecastRequest) -> str:
         features = build_features(request, lookback_days=self.lookback_days)
         target_hour = request.target_time.replace(minute=0, second=0, microsecond=0)
 
@@ -96,14 +97,18 @@ class Forecaster:
         pred_wind = float(np.clip(wind_model.predict(features)[0], 0.0, None))
         pred_sun = float(np.clip(sun_model.predict(features)[0], 0.0, 3600.0))
 
-        return WeatherForecast(
-            target_time=target_hour,
-            temperature=pred_temp,
-            precipitation=pred_precip,
-            rain_probability=pred_rain_prob,
-            wind_speed=pred_wind,
-            sunshine=pred_sun,
+        clothing = clothes_selector(
+            WeatherForecast(
+                target_time=target_hour,
+                temperature=pred_temp,
+                precipitation=pred_precip,
+                rain_probability=pred_rain_prob,
+                wind_speed=pred_wind,
+                sunshine=pred_sun,
+            )
         )
+
+        return clothing
 
 
 def _version_to_path(version: str) -> Path:

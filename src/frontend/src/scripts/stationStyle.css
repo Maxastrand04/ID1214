@@ -1,0 +1,36 @@
+.station-card {
+    display: flex;
+    align-items: center;
+    padding: 2vh;
+}
+
+.station-ball {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    height: 10vw;
+    width: 10vw;
+}
+
+.stop-ball {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    height: 5vw;
+    width: 5vw;
+    background-color: rgb(118, 165, 165);
+    margin-right: 0.1vw;
+    margin-left: 0.1vw;
+}
+
+.origin {
+    background-color: rgb(120, 201, 124);
+    margin-right: 1vw;
+}
+
+.destination {
+    background-color: rgb(80, 123, 218);
+    margin-left: 1vw;
+}

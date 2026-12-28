@@ -1,23 +1,71 @@
 import "/src/scripts/generalStyle.css"
+import "/src/scripts/stationStyle.css"
 
 export function HomePageView(props) {
     function onGetLocationClick() {
         props.getFullTrip()
     }
+
+    function renderStopsCB(stop) {
+        return(
+            <div
+                key={crypto.randomUUID()}
+            >
+                <p className="stop-ball">{stop}</p>
+            </div>
+        )
+    }
+
+    function renderStationCB(station) {
+        console.log(station)
+        return(
+            <div
+                key={crypto.randomUUID()}
+                className="station-card"
+            >
+                <p className="station-ball origin">
+                    {station.origin}
+                    <br/>
+                    {station.departure}
+                    <br/>
+                    <br/>
+                    {station.origin_weather}
+                </p>
+                {
+                    station.expanded
+                        ?
+                    station.stops.map(renderStopsCB)
+                        :
+                    <div/>
+                }
+                <p className="station-ball destination">
+                    {station.destination}
+                    <br/>
+                    {station.arrival}
+                    <br/>
+                    <br/>
+                    {station.destination_weather}
+                </p>
+            </div>
+        )
+    }
+
     return (
         <div>
             {
-                props.latitude
+                props.latitude && props.longitude
                     ?
                 <div>
                     {
-                        props.trip != {}
+                        props.trip
                             ?
                         <div>
-
+                            {
+                                props.trip.map(renderStationCB)
+                            }
                         </div>
                             :
-                        <div>Loading...</div>
+                        <div className="lmawt">Loading...</div>
                     }
                 </div>
                     :

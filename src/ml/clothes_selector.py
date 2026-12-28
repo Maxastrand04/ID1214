@@ -3,6 +3,14 @@
 Exposes:
     clothes_selector(forecast: WeatherForecast) -> str
     RULES
+
+clothing codes:
+    winter_coat
+    rain_coat
+    light_jacket
+    sweater
+    tshirt
+    bathing_suit
 """
 
 import math

@@ -44,21 +44,21 @@ RULES: list[dict[str, Any]] = [
     },
     {
         "name": "Moderate rain chance",
-        "conditions": {"rain_probability": {">": 0.15}},
+        "conditions": {"rain_probability": {">=": 0.15}},
         "clothing": "light_jacket",
-        "explanation": "Rain probability is over 15%, so a light jacket is safer than lighter layers.",
+        "explanation": "Rain probability is atleast 15%, so a light jacket is safer than lighter layers.",
     },
     {
         "name": "Cool weather",
-        "conditions": {"feels_like": {"<": 12.0}},
+        "conditions": {"feels_like": {"<=": 12.0}},
         "clothing": "light_jacket",
-        "explanation": "Feels-like temperature is under 12 C.",
+        "explanation": "Feels-like temperature is 12 C or lower.",
     },
     {
         "name": "Mild weather",
-        "conditions": {"feels_like": {"<": 18.0}},
+        "conditions": {"feels_like": {"<=": 18.0}},
         "clothing": "sweater",
-        "explanation": "Feels-like temperature is under 18 C.",
+        "explanation": "Feels-like temperature is 18 C or lower.",
     },
     {
         "name": "Hot and sunny",
@@ -117,21 +117,15 @@ def _rule_matches(rule: dict[str, Any], metrics: dict[str, float]) -> bool:
         value = metrics[field]
         if math.isnan(value):
             return False
-        for op, bound in bounds.items():
-            if op == ">=":
+        for operator, bound in bounds.items():
+            if operator == ">=":
                 if not (value >= bound):
                     return False
-            elif op == "<=":
+            elif operator == "<=":
                 if not (value <= bound):
                     return False
-            elif op == ">":
-                if not (value > bound):
-                    return False
-            elif op == "<":
-                if not (value < bound):
-                    return False
             else:
-                raise ValueError(f"Unknown comparison operator: {op!r}")
+                raise ValueError(f"Unknown comparison operator: {operator!r}")
     return True
 
 

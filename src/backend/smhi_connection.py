@@ -1,6 +1,8 @@
 from src.external.retrieval import retrieve_data, Parameter_ids, closest_station_for_parameter
 from src.errors.retrievalError import APIError
-import json, datetime, math, time
+import json, math, time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 def _dist_calc(station, lat_t, lon_t):
     lat = station.get("latitude")
@@ -21,7 +23,7 @@ def _get_parameter_at_position_big(latitude, longitude, param_name, period, time
         try:
             station_id = station.get("id")
             data = retrieve_data(param_name, period=period, station=station_id)
-            ctime = datetime.datetime.now()
+            ctime = datetime.now()
             print(f"Found {param_name} at {station_id} (try #{c}, {ctime - time}, distance: ~{round(_dist_calc(station, latitude, longitude), 4)}km)")
             break
         except APIError as e:
@@ -37,10 +39,25 @@ def _get_parameter_at_position_big(latitude, longitude, param_name, period, time
     }
 
 
-def get_weather_at_position(latitude, longitude, period="latest-day"):
+def get_weather_at_position(latitude, longitude, period="latest-months"):
+    """
+    Gets a month back to yesterday as weather data.
+
+    params:
+        latitude: A float of the latitude position coordinate.
+        longitude: A float of the longitude position coordinate.
+        period: what period to get weather for.
+
+    returns:
+        {
+            param_name: value,
+            param_name2: value2,
+            ...
+        }
+    """
     print(f"Getting weather for {latitude}:{longitude}...")
     full_data = {}
-    t = datetime.datetime.now()
+    t = datetime.now()
     for param_name, param_id in Parameter_ids.items():
         key = param_name.lower()
         c = 0
@@ -51,7 +68,7 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
             try:
                 station_id = station.get("id")
                 full_data[key] = retrieve_data(param_name, period=period, station=station_id)
-                ctime = datetime.datetime.now()
+                ctime = datetime.now()
                 print(f"Found {param_name} at {station_id} (try #{c}, {ctime - t}, distance: ~{round(_dist_calc(station, latitude, longitude), 4)}km)")
                 t = ctime
                 break
@@ -67,14 +84,29 @@ def get_weather_at_position(latitude, longitude, period="latest-day"):
             big_list_result = _get_parameter_at_position_big(latitude, longitude, param_name, period, t)
             full_data[key] = big_list_result.get("data")
             if (not full_data.get(key)):
-                ctime = datetime.datetime.now()
+                ctime = datetime.now()
                 raise Exception(f"ERROR: missing data in field {param_name}! Tried all stations in big list. (c: {big_list_result.get('c')}, {ctime - t})")
+    
+    now = datetime.now(ZoneInfo("Europe/Stockholm")).replace(hour=0,minute=0,second=0,microsecond=0)
+    back_limit = now - timedelta(days=30)
+    for param_name, measurements in full_data.items():
+        print(f"Param {param_name} type: {type(param_name)}")
+        filtered = []
+        for measurement in measurements:
+            date = measurement.get("date")
+
+            if (back_limit <= date < now):
+                filtered.append(measurement)
+        full_data[param_name] = filtered
     return(full_data)
 
 def main():
     full_data = get_weather_at_position(59.8586, 17.6389)
-    print(json.dumps(full_data, indent=2, default=str))
+    print(full_data.keys())
 
 
 if __name__ == "__main__":
     main()
+
+
+

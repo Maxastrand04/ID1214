@@ -3,14 +3,17 @@ from src.errors.journeyError import JourneyError
 from src.ml.dataclass import ForecastRequest
 from src.ml.forecast import Forecaster, ForecastRequest
 from src.backend.smhi_connection import get_weather_at_position
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import json
 
-def _round_coordiantes(coordinates, accuracy=4):
+def _round_coordinates(coordinates, accuracy=4):
     """
     Gets position of a coordinate, and rounds it, for lowering API calls.
     Lower value => less API calls (theoretically), but less accuracy.
 
     Returns:
-        [x, y].
+        "x:y".
     """
     lat = round(coordinates[0], accuracy)
     long = round(coordinates[1], accuracy)
@@ -52,45 +55,54 @@ def get_weather_along_trip(latitude:float, longitude:float):
         raise
 
     #print_trip_short(sl_trip)
-    coord_list = {}
+    coord_list = set()
     for leg in sl_trip:
-        origin_coords = _round_coordiantes(leg.get("origin_coords"))
-        destination_coords = _round_coordiantes(leg.get("destination_coords"))
-        #print(f"Origin coordinates: {origin_coords} | Destination coordinates: {destination_coords}")
-        coord_list[origin_coords] = {}
-        coord_list[destination_coords] = {}
-    
+        coord_list.add(_round_coordinates(leg.get("origin_coords")))
+        coord_list.add(_round_coordinates(leg.get("destination_coords")))
 
-    #TODO: Call SMHI API for data over last week(?) at each station
-    for coord, value in coord_list.items():
+    wbc = {}
+    for coord in coord_list:
         print(coord)
         lat, long = coord.split(":")
-        weather = get_weather_at_position(float(lat), float(long), period="latest-months")
+        wbc[coord] = get_weather_at_position(float(lat), float(long))
 
-        fc_request = ForecastRequest(
-            target_time="",
-            temperature=weather.get("temperature"),
-            precipitation=weather.get("precipitation"),
-            wind_speed=weather.get("wind_speed"),
-            sunshine=weather.get("sunshine"),
-            pressure=weather.get("pressure"),
-            wind_direction=weather.get("wind_direction"),
-            humidity=weather.get("humidity"),
-            irradiance=weather.get("irradiance"),
+    fc = Forecaster()
+    now = datetime.now(ZoneInfo("Europe/Stockholm"))
+
+    for leg in sl_trip:
+        origin_key = _round_coordinates(leg.get("origin_coords"))
+        destination_key = _round_coordinates(leg.get("destination_coords"))
+
+        origin_weather = wbc[origin_key]
+        destination_weather = wbc[destination_key]
+
+        origin_time = datetime.fromisoformat(leg.get("departure")).astimezone(ZoneInfo("Europe/Stockholm"))
+        fc_request_origin = ForecastRequest(
+            target_time = origin_time,
+            temperature = origin_weather.get("temperature"),
+            precipitation = origin_weather.get("precipitation"),
+            wind_speed = origin_weather.get("wind_speed"),
+            sunshine = origin_weather.get("sunshine"),
+            pressure = origin_weather.get("pressure"),
+            wind_direction = origin_weather.get("wind_direction"),
+            humidity = origin_weather.get("humidity"),
+            irradiance = origin_weather.get("irradiance"),
         )
-
-        #TODO: Call AI program for weather prediction at those points, with the data
-        fc = Forecaster()
+        destination_time = datetime.fromisoformat(leg.get("arrival")).astimezone(ZoneInfo("Europe/Stockholm"))
+        fc_request_destination = ForecastRequest(
+            target_time = destination_time,
+            temperature = destination_weather.get("temperature"),
+            precipitation = destination_weather.get("precipitation"),
+            wind_speed = destination_weather.get("wind_speed"),
+            sunshine = destination_weather.get("sunshine"),
+            pressure = destination_weather.get("pressure"),
+            wind_direction = destination_weather.get("wind_direction"),
+            humidity = destination_weather.get("humidity"),
+            irradiance = destination_weather.get("irradiance"),
+        )
         print(f"Forecasting...")
-        coord_list[coord] = fc.predict(fc_request)
-
-    #TODO: Return predicted data, not just the SL trip.
-    for i, leg in enumerate(sl_trip):
-        #TODO: Check what coordinate is correct for each stop, and get forecasted weather data.
-        origin_coords = _round_coordiantes(leg.get("origin_coords"))
-        destination_coords = _round_coordiantes(leg.get("destination_coords"))
-        leg["origin_forecast"] = coord_list[origin_coords]
-        leg["destination_forecast"] = coord_list[destination_coords]
+        leg["origin_forecast"] = fc.predict(fc_request_origin)
+        leg["destination_forecast"] = fc.predict(fc_request_destination)
     return sl_trip
 
 

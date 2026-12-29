@@ -64,7 +64,7 @@ def get_weather_at_position(latitude, longitude, period="latest-months"):
         stations = closest_station_for_parameter(latitude, longitude, param_name)
         #print(f"Closest station: {stations[0]}")
         for station in stations:
-            time.sleep(0.5) #limit requests
+            time.sleep(0.1) #limit requests
             try:
                 station_id = station.get("id")
                 full_data[key] = retrieve_data(param_name, period=period, station=station_id)
@@ -90,7 +90,7 @@ def get_weather_at_position(latitude, longitude, period="latest-months"):
     now = datetime.now(ZoneInfo("Europe/Stockholm")).replace(hour=0,minute=0,second=0,microsecond=0)
     back_limit = now - timedelta(days=30)
     for param_name, measurements in full_data.items():
-        print(f"Param {param_name} type: {type(param_name)}")
+        #print(f"Param {param_name} type: {type(param_name)}")
         filtered = []
         for measurement in measurements:
             date = measurement.get("date")

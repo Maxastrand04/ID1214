@@ -1,16 +1,45 @@
 .station-card {
     display: flex;
+    justify-content: center;
     align-items: center;
+    width: 100%;
     padding: 2vh;
+    margin-top: 5vh;
+}
+
+.walk-card {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+}
+
+.walk-middle {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 10vw;
+}
+
+.vehicle-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
 }
 
 .station-ball {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     border-radius: 50%;
     height: 10vw;
     width: 10vw;
+    text-align: center;
 }
 
 .stop-ball {
@@ -27,10 +56,59 @@
 
 .origin {
     background-color: rgb(120, 201, 124);
-    margin-right: 1vw;
 }
 
 .destination {
     background-color: rgb(80, 123, 218);
-    margin-left: 1vw;
+}
+
+.bus {
+    background-color: rgb(114, 114, 114);
+}
+
+.commute {
+    background-color: rgb(255, 128, 192);
+}
+
+.tube-r {
+    background-color: rgb(204, 58, 58);
+}
+.tube-g {
+    background-color: rgb(73, 158, 46);
+}
+.tube-b {
+    background-color: rgb(58, 68, 204);
+}
+
+.l-rail {
+    background-color: rgb(105, 70, 121);
+}
+
+.clothing-image {
+    position: absolute;
+    bottom: calc(50% + 2vw);
+    width: 5vw;
+    height: 5vw;
+    object-fit: contain;
+}
+
+.h-line {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: fit-content;
+    padding: 1vh 5vw;
+    background-color: rgb(141, 143, 158);
+    text-align: center;
+    z-index: -50;
+}
+.v-line {
+    width: 1vw;
+    height: 5vh;
+    text-align: center;
+    z-index: -50;
 }

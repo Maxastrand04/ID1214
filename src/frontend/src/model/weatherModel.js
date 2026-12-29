@@ -10,6 +10,8 @@ export const weatherModel = {
     getLocation() {
         function successACB(response) {
             this.location = response.coords
+            //this.location.latitude = 59.365237  //spoof for testing
+            //this.location.longitude = 18.050958 //spoof for testing
             console.log(this.location)
             this.getTripFromAPI()
         }
@@ -37,22 +39,8 @@ export const weatherModel = {
         return(time[0] + ":" + time[1])
     },
 
-    interpretWeather(forecast) {
-        if(forecast.sunshine == 0) {
-            if (forecast.precipitation != 0) {
-                if (forecast.temperature < 0) {
-                    return ("Snow")
-                }
-                else {
-                    return ("Rain")
-                }
-            } else {
-                return ("Cloud cover")
-            }
-        }
-        else {
-            return ("Partly cloudy")
-        }
+    toggleExpanded(id) {
+        this.trip[id].expanded = !this.trip[id].expanded
     },
 
     getTripFromAPI() {
@@ -61,15 +49,23 @@ export const weatherModel = {
         function gotJSONACB(json) {
             this.trip = json
             for (let i = 0; i < this.trip.length; i++) {
-                if(this.trip[i] == undefined || this.trip[i] == null) {
-                    console.log("WARNING: TRIP", i, "IS UNDEFINED!", this.trip[i])
+                let t = this.trip[i]
+                if(t == undefined || t == null) {
+                    console.log("WARNING: TRIP", i, "IS UNDEFINED!", t)
                 }
-                this.trip[i].expanded = true
-                this.trip[i].departure = this.convertTime(this.trip[i].departure)
-                this.trip[i].arrival = this.convertTime(this.trip[i].arrival)
+                t.expanded = false
+                t.origin = t.origin.split(",")[0]
+                t.destination = t.destination.split(",")[0]
+                t.departure = this.convertTime(t.departure)
+                t.arrival = this.convertTime(t.arrival)
+                t.id = i
+                for (let j = 0; j < t.stops.length; j++) {
+                    t.stops[j].id = i + ":" + j
+                }
 
-                this.trip[i].origin_weather = this.interpretWeather(this.trip[i].origin_forecast)
-                this.trip[i].destination_weather = this.interpretWeather(this.trip[i].destination_forecast)
+                let dmin = Number(t.departure.split(":")[0] * 60) + Number(t.departure.split(":")[1])
+                let amin = Number(t.arrival.split(":")[0] * 60) + Number(t.arrival.split(":")[1])
+                t.time_difference = amin - dmin
             }
             console.log(this.trip)
         }
@@ -98,6 +94,7 @@ export const weatherModel = {
         }
     }
 }
+
 
 
 

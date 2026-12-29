@@ -75,7 +75,7 @@ def _parse_journey_json(data):
             }
             if (leg.get("stopSequence") != []):
                 for stop_id, stop in enumerate(leg.get("stopSequence")):
-                    leg_data["stops"].append(stop.get("name"))
+                    leg_data["stops"].append(stop)
             legs.append(leg_data)
         journeys.append(legs)
 
@@ -174,12 +174,20 @@ def find_trip(x_coordinate: str, y_coordinate: str):
         nearest_stop = _find_stop(f"{x}:{y}")
         if nearest_stop.get("locations")[0].get("name") == "$UNKNOWN_POINT$":
             raise JourneyError(f"Coordinates are outside of SL zone, SL could not correlate coordinates ({x}:{y}) to a valid place.", html_status=400)
+
         journey = _check_journeys(x_coordinate, y_coordinate).get("result")
         if (journey == "NULL"):
             print(f"WARN: No trips found earlier than 08:00. Trying earlier trips...")
-            journey = _check_journeys(x_coordinate, y_coordinate, "0730").get("result")
-            if (journey == "NULL"):
-                raise JourneyError("No available trip found that will arrive before 08:00", html_status=500)
+            for i in range(1, 17):
+                total_minutes = (8 * 60) - (i * 30)
+                h, m = divmod(total_minutes, 60)
+                t_str = f"{h:02d}{m:02d}"
+                journey = _check_journeys(x_coordinate, y_coordinate, t_str).get("result")
+                if (journey != "NULL"):
+                    print(f"WARN: No trips found earlier than {t_str}. Trying earlier trips...")
+                    break
+        if (journey == "NULL"):
+            raise JourneyError("No available trip found that will arrive before 08:00", html_status=500)
         print_trip_short(journey)
         return(journey)
     except JourneyError:

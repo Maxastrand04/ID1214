@@ -7,6 +7,9 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import json
 
+timezone = ZoneInfo("Europe/Stockholm")
+bucket = {} #global cache of forecasts
+
 def _round_coordinates(coordinates, accuracy=4):
     """
     Gets position of a coordinate, and rounds it, for lowering API calls.
@@ -19,6 +22,34 @@ def _round_coordinates(coordinates, accuracy=4):
     long = round(coordinates[1], accuracy)
     t = f"{lat}:{long}"
     return(t)
+
+def _parse_time(time:str):
+    a = datetime.fromisoformat(time).astimezone(timezone)
+    return a
+
+def _get_bucket_key(time:datetime, approx_pos:str):
+    return (f"{time.year}/{time.month}/{time.day}|{time.hour}:{approx_pos}")
+
+def _get_forecast(fc: Forecaster, weather_data, time:datetime, position:str):
+    key = _get_bucket_key(time, position)
+    if (key in bucket):
+        print(f"Cache used, weather for {key}: {bucket[key]}")
+        return bucket[key]
+    fc_req = ForecastRequest(
+        target_time = time,
+        temperature = weather_data.get("temperature"),
+        precipitation = weather_data.get("precipitation"),
+        wind_speed = weather_data.get("wind_speed"),
+        sunshine = weather_data.get("sunshine"),
+        pressure = weather_data.get("pressure"),
+        wind_direction = weather_data.get("wind_direction"),
+        humidity = weather_data.get("humidity"),
+        irradiance = weather_data.get("irradiance"),
+    )
+    a = fc.predict(fc_req)
+    bucket[key] = a
+    print(f"Cache NOT used, weather for {key}: {bucket[key]}")
+    return a
 
 def get_weather_along_trip(latitude:float, longitude:float):
     """
@@ -57,8 +88,9 @@ def get_weather_along_trip(latitude:float, longitude:float):
     #print_trip_short(sl_trip)
     coord_list = set()
     for leg in sl_trip:
-        coord_list.add(_round_coordinates(leg.get("origin_coords")))
-        coord_list.add(_round_coordinates(leg.get("destination_coords")))
+        if (leg.get("transport") == "Walk"): #only get weather for walking
+            coord_list.add(_round_coordinates(leg.get("origin_coords")))
+            coord_list.add(_round_coordinates(leg.get("destination_coords")))
 
     wbc = {}
     for coord in coord_list:
@@ -67,42 +99,15 @@ def get_weather_along_trip(latitude:float, longitude:float):
         wbc[coord] = get_weather_at_position(float(lat), float(long))
 
     fc = Forecaster()
-    now = datetime.now(ZoneInfo("Europe/Stockholm"))
-
     for leg in sl_trip:
-        origin_key = _round_coordinates(leg.get("origin_coords"))
-        destination_key = _round_coordinates(leg.get("destination_coords"))
+        if (leg.get("transport") == "Walk"): #only get weather for walking, pt.2
+            origin_coordinates = _round_coordinates(leg.get("origin_coords"))
+            destination_coordinates = _round_coordinates(leg.get("destination_coords"))
+            origin_weather = wbc[origin_coordinates]
+            destination_weather = wbc[destination_coordinates]
 
-        origin_weather = wbc[origin_key]
-        destination_weather = wbc[destination_key]
-
-        origin_time = datetime.fromisoformat(leg.get("departure")).astimezone(ZoneInfo("Europe/Stockholm"))
-        fc_request_origin = ForecastRequest(
-            target_time = origin_time,
-            temperature = origin_weather.get("temperature"),
-            precipitation = origin_weather.get("precipitation"),
-            wind_speed = origin_weather.get("wind_speed"),
-            sunshine = origin_weather.get("sunshine"),
-            pressure = origin_weather.get("pressure"),
-            wind_direction = origin_weather.get("wind_direction"),
-            humidity = origin_weather.get("humidity"),
-            irradiance = origin_weather.get("irradiance"),
-        )
-        destination_time = datetime.fromisoformat(leg.get("arrival")).astimezone(ZoneInfo("Europe/Stockholm"))
-        fc_request_destination = ForecastRequest(
-            target_time = destination_time,
-            temperature = destination_weather.get("temperature"),
-            precipitation = destination_weather.get("precipitation"),
-            wind_speed = destination_weather.get("wind_speed"),
-            sunshine = destination_weather.get("sunshine"),
-            pressure = destination_weather.get("pressure"),
-            wind_direction = destination_weather.get("wind_direction"),
-            humidity = destination_weather.get("humidity"),
-            irradiance = destination_weather.get("irradiance"),
-        )
-        print(f"Forecasting...")
-        leg["origin_forecast"] = fc.predict(fc_request_origin)
-        leg["destination_forecast"] = fc.predict(fc_request_destination)
+            leg["origin_weather"] = _get_forecast(fc, origin_weather, _parse_time(leg.get("departure")), origin_coordinates)
+            leg["destination_weather"] = _get_forecast(fc, destination_weather, _parse_time(leg.get("arrival")), destination_coordinates)
     return sl_trip
 
 

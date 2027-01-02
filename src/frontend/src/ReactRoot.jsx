@@ -2,6 +2,7 @@ import { observer } from "mobx-react-lite";
 import { Sidebar } from "./presenter/sidebarPresenter";
 import { HomePage } from "./presenter/homePagePresenter";
 import { Settings } from "./presenter/settingsPresenter";
+import { Credits } from "./presenter/creditsPresenter";
 
 import { createHashRouter, RouterProvider, useParams } from "react-router-dom";
 
@@ -10,6 +11,10 @@ function makeRouter(props) {
         {
             path: "/",
             element: <HomePage model={props.weatherModel}/>
+        },
+        {
+            path: "/credits",
+            element: <Credits/>
         }
     ])
 }

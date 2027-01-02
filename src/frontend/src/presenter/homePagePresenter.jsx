@@ -7,8 +7,13 @@ const HomePage = observer(
             props.model.getLocation()
         }
 
+        function toggleExpandStops(id) {
+            props.model.toggleExpanded(id);
+        }
+
         return <HomePageView
             getFullTrip={getTrip}
+            toggleExpandStops={toggleExpandStops}
             latitude={props.model.location.latitude}
             longitude={props.model.location.longitude}
             trip={props.model.trip}

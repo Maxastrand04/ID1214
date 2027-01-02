@@ -38,6 +38,11 @@ export function SidebarView(props) {
                             <button className="sidebarButton lmawt mediumText" onClick={clickDirectBtnACB}>{props.extended ? "Settings" : "⚙"}</button>
                         </td>
                     </tr>
+                    <tr>
+                        <td>
+                            <button className="sidebarButton lmawt mediumText" onClick={clickDirectBtnACB}>{props.extended ? "Credits" : "C"}</button>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>

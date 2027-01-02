@@ -18,6 +18,10 @@ const Sidebar = observer(
                     props.settingsModel.toggleSettings();
                     location = "settings";
                     break;
+                case "C":
+                case "Credits":
+                    location = "credits";
+                    break;
                 default:
                     location = "";
                     console.error("No location found: \"", target, "\"");

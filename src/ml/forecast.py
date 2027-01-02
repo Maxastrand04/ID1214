@@ -35,7 +35,7 @@ from src.ml.features import build_features, feature_names
 
 __all__ = ["DEFAULT_MODEL_VERSION", "Forecaster", "ForecastRequest", "WeatherForecast"]
 
-DEFAULT_MODEL_VERSION = "1.0.0"
+DEFAULT_MODEL_VERSION = "1.1.0"
 
 _MODELS_DIR = Path(__file__).resolve().parent / "models"
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")

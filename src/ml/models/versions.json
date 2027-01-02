@@ -1,5 +1,5 @@
 {
-  "latest": "1.0.0",
+  "latest": "1.1.0",
   "versions": [
     {
       "version": "1.0.0",
@@ -152,6 +152,161 @@
             "persistence": 0.1102,
             "gain_pct": 48.2,
             "roc_auc": 0.6343
+          }
+        }
+      }
+    },
+    {
+      "version": "1.1.0",
+      "n_features": 65,
+      "config": {
+        "lookback_days": 7,
+        "max_iter": 200,
+        "max_depth": 6,
+        "learning_rate": 0.08,
+        "min_samples_leaf": 30,
+        "l2_regularization": 1.0,
+        "random_state": 42
+      },
+      "val_scores": {
+        "temperature": {
+          "all": {
+            "mae": 1.4263,
+            "persistence": 2.4192,
+            "gain_pct": 41.0
+          },
+          "1h": {
+            "mae": 0.8397,
+            "persistence": 0.5013,
+            "gain_pct": -67.5
+          },
+          "6h": {
+            "mae": 1.1954,
+            "persistence": 2.1811,
+            "gain_pct": 45.2
+          },
+          "12h": {
+            "mae": 1.4182,
+            "persistence": 3.1119,
+            "gain_pct": 54.4
+          },
+          "24h": {
+            "mae": 1.8011,
+            "persistence": 2.1117,
+            "gain_pct": 14.7
+          }
+        },
+        "precipitation": {
+          "all": {
+            "mae": 0.0864,
+            "persistence": 0.1031,
+            "gain_pct": 16.2
+          },
+          "1h": {
+            "mae": 0.0618,
+            "persistence": 0.052,
+            "gain_pct": -18.8
+          },
+          "6h": {
+            "mae": 0.0872,
+            "persistence": 0.1041,
+            "gain_pct": 16.2
+          },
+          "12h": {
+            "mae": 0.0794,
+            "persistence": 0.0944,
+            "gain_pct": 15.9
+          },
+          "24h": {
+            "mae": 0.0942,
+            "persistence": 0.1131,
+            "gain_pct": 16.7
+          }
+        },
+        "wind_speed": {
+          "all": {
+            "mae": 1.1559,
+            "persistence": 1.5892,
+            "gain_pct": 27.3
+          },
+          "1h": {
+            "mae": 0.8201,
+            "persistence": 0.7081,
+            "gain_pct": -15.8
+          },
+          "6h": {
+            "mae": 1.0413,
+            "persistence": 1.3908,
+            "gain_pct": 25.1
+          },
+          "12h": {
+            "mae": 1.2154,
+            "persistence": 1.856,
+            "gain_pct": 34.5
+          },
+          "24h": {
+            "mae": 1.3604,
+            "persistence": 1.7026,
+            "gain_pct": 20.1
+          }
+        },
+        "sunshine": {
+          "all": {
+            "mae": 531.6642,
+            "persistence": 921.0431,
+            "gain_pct": 42.3
+          },
+          "1h": {
+            "mae": 345.6645,
+            "persistence": 288.1388,
+            "gain_pct": -20.0
+          },
+          "6h": {
+            "mae": 527.1662,
+            "persistence": 971.2308,
+            "gain_pct": 45.7
+          },
+          "12h": {
+            "mae": 538.6464,
+            "persistence": 1182.2784,
+            "gain_pct": 54.4
+          },
+          "24h": {
+            "mae": 578.182,
+            "persistence": 595.5075,
+            "gain_pct": 2.9
+          }
+        },
+        "rain_probability": {
+          "all": {
+            "brier": 0.0534,
+            "persistence": 0.0997,
+            "gain_pct": 46.5,
+            "roc_auc": 0.7723
+          },
+          "1h": {
+            "brier": 0.0392,
+            "persistence": 0.044,
+            "gain_pct": 11.0,
+            "roc_auc": 0.9105
+          },
+          "6h": {
+            "brier": 0.0468,
+            "persistence": 0.0891,
+            "gain_pct": 47.5,
+            "roc_auc": 0.8448
+          },
+          "12h": {
+            "brier": 0.0527,
+            "persistence": 0.1054,
+            "gain_pct": 50.0,
+            "roc_auc": 0.7707
+          },
+          "24h": {
+            "brier": 0.0568,
+            "persistence": 0.1102,
+            "gain_pct": 48.5,
+            "roc_auc": 0.647
           }
         }
       }

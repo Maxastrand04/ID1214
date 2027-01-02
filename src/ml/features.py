@@ -395,6 +395,25 @@ def _calendar_at_indices(
     return hour_span[rel], doy_span[rel]
 
 
+_DIFF3H_PARAMS: frozenset[str] = frozenset({"temperature", "sunshine", "pressure", "irradiance"})
+_DIFF6H_PARAMS: frozenset[str] = frozenset({"temperature", "sunshine", "pressure"})
+_DIFF24H_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "precipitation", "wind_speed", "pressure", "irradiance"}
+)
+_SAME_HOUR_1D_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "sunshine", "pressure", "humidity", "irradiance"}
+)
+_SAME_HOUR_2D_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "precipitation", "sunshine", "pressure", "humidity", "irradiance"}
+)
+_ROLL_6H_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "precipitation", "wind_speed", "pressure", "humidity", "irradiance"}
+)
+_ROLL_LB_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "wind_speed", "sunshine", "pressure", "humidity", "irradiance"}
+)
+
+
 def feature_names(lookback_days: int = 7) -> tuple[str, ...]:
     """Return the ordered feature names produced by build_features()."""
     lb = f"{lookback_days}d"
@@ -408,52 +427,34 @@ def feature_names(lookback_days: int = 7) -> tuple[str, ...]:
     ]
     for param in _SCALAR_PARAMETERS:
         agg = "sum" if param == "precipitation" else "mean"
-        names.extend(
-            [
-                f"{param}_cur",
-                f"{param}_lag1h",
-                f"{param}_lag3h",
-                f"{param}_lag6h",
-                f"{param}_lag24h",
-                f"{param}_diff3h",
-                f"{param}_diff6h",
-                f"{param}_diff24h",
-                f"{param}_same_hour_1d",
-                f"{param}_same_hour_2d",
-                f"{param}_{agg}_6h",
-                f"{param}_{agg}_24h",
-                f"{param}_{agg}_72h",
-                f"{param}_{agg}_{lb}",
-            ]
-        )
+        names.append(f"{param}_cur")
+        if param in _DIFF3H_PARAMS:
+            names.append(f"{param}_diff3h")
+        if param in _DIFF6H_PARAMS:
+            names.append(f"{param}_diff6h")
+        if param in _DIFF24H_PARAMS:
+            names.append(f"{param}_diff24h")
+        if param in _SAME_HOUR_1D_PARAMS:
+            names.append(f"{param}_same_hour_1d")
+        if param in _SAME_HOUR_2D_PARAMS:
+            names.append(f"{param}_same_hour_2d")
+        if param in _ROLL_6H_PARAMS:
+            names.append(f"{param}_{agg}_6h")
+        names.append(f"{param}_{agg}_24h")
+        if param == "precipitation":
+            names.append(f"{param}_{agg}_72h")
+        if param in _ROLL_LB_PARAMS:
+            names.append(f"{param}_{agg}_{lb}")
     names.extend(
         [
             "temperature_min_72h",
-            "temperature_max_72h",
             f"temperature_min_{lb}",
-            f"temperature_max_{lb}",
-            "wind_speed_max_72h",
-            f"wind_speed_max_{lb}",
-        ]
-    )
-    for comp in ("sin", "cos"):
-        names.extend(
-            [
-                f"wind_dir_{comp}_cur",
-                f"wind_dir_{comp}_lag3h",
-                f"wind_dir_{comp}_lag6h",
-                f"wind_dir_{comp}_lag24h",
-                f"wind_dir_{comp}_mean_6h",
-                f"wind_dir_{comp}_mean_24h",
-            ]
-        )
-    names.extend(
-        [
+            "wind_dir_sin_cur",
+            "wind_dir_cos_cur",
             "dew_point_cur",
             "dew_point_diff6h",
             "dew_point_diff24h",
             "dew_spread_cur",
-            "dew_spread_diff6h",
             "dew_spread_mean_6h",
         ]
     )
@@ -493,75 +494,44 @@ def _build_feature_matrix(
     for param in _SCALAR_PARAMETERS:
         col = _PARAM_IDX[param]
         series = values[:, col]
-
         cur_u = series[unique_origins]
-        lag1_u = series[unique_origins - 1]
-        lag3_u = series[unique_origins - 3]
-        lag6_u = series[unique_origins - 6]
-        lag24_u = series[unique_origins - 24]
-
         roll_fn = _rolling_nansum if param == "precipitation" else _rolling_nanmean
-        r6_u = roll_fn(series, unique_origins, 6)
-        r24_u = roll_fn(series, unique_origins, 24)
-        r72_u = roll_fn(series, unique_origins, 72)
-        rlb_u = roll_fn(series, unique_origins, lb_hours)
 
-        cols.extend(
-            [
-                cur_u[inv],
-                lag1_u[inv],
-                lag3_u[inv],
-                lag6_u[inv],
-                lag24_u[inv],
-                (cur_u - lag3_u)[inv],
-                (cur_u - lag6_u)[inv],
-                (cur_u - lag24_u)[inv],
-                series[t1_indices],
-                series[t2_indices],
-                r6_u[inv],
-                r24_u[inv],
-                r72_u[inv],
-                rlb_u[inv],
-            ]
-        )
+        cols.append(cur_u[inv])
+        if param in _DIFF3H_PARAMS:
+            cols.append((cur_u - series[unique_origins - 3])[inv])
+        if param in _DIFF6H_PARAMS:
+            cols.append((cur_u - series[unique_origins - 6])[inv])
+        if param in _DIFF24H_PARAMS:
+            cols.append((cur_u - series[unique_origins - 24])[inv])
+        if param in _SAME_HOUR_1D_PARAMS:
+            cols.append(series[t1_indices])
+        if param in _SAME_HOUR_2D_PARAMS:
+            cols.append(series[t2_indices])
+        if param in _ROLL_6H_PARAMS:
+            cols.append(roll_fn(series, unique_origins, 6)[inv])
+        cols.append(roll_fn(series, unique_origins, 24)[inv])
+        if param == "precipitation":
+            cols.append(roll_fn(series, unique_origins, 72)[inv])
+        if param in _ROLL_LB_PARAMS:
+            cols.append(roll_fn(series, unique_origins, lb_hours)[inv])
 
     t_series = values[:, _PARAM_IDX["temperature"]]
-    w_series = values[:, _PARAM_IDX["wind_speed"]]
-    cols.extend(
-        [
-            _rolling_nanextrema(t_series, unique_origins, 72, "min")[inv],
-            _rolling_nanextrema(t_series, unique_origins, 72, "max")[inv],
-            _rolling_nanextrema(t_series, unique_origins, lb_hours, "min")[inv],
-            _rolling_nanextrema(t_series, unique_origins, lb_hours, "max")[inv],
-            _rolling_nanextrema(w_series, unique_origins, 72, "max")[inv],
-            _rolling_nanextrema(w_series, unique_origins, lb_hours, "max")[inv],
-        ]
-    )
-
-    wdir_rad = np.deg2rad(values[:, _PARAM_IDX["wind_direction"]])
-    for comp in (np.sin(wdir_rad), np.cos(wdir_rad)):
-        cols.extend(
-            [
-                comp[unique_origins][inv],
-                comp[unique_origins - 3][inv],
-                comp[unique_origins - 6][inv],
-                comp[unique_origins - 24][inv],
-                _rolling_nanmean(comp, unique_origins, 6)[inv],
-                _rolling_nanmean(comp, unique_origins, 24)[inv],
-            ]
-        )
-
+    wdir_rad = np.deg2rad(values[unique_origins, _PARAM_IDX["wind_direction"]])
     dew_point = _dew_point_array(t_series, values[:, _PARAM_IDX["humidity"]])
     spread = t_series - dew_point
     dp_cur_u = dew_point[unique_origins]
-    sp_cur_u = spread[unique_origins]
+
     cols.extend(
         [
+            _rolling_nanextrema(t_series, unique_origins, 72, "min")[inv],
+            _rolling_nanextrema(t_series, unique_origins, lb_hours, "min")[inv],
+            np.sin(wdir_rad)[inv],
+            np.cos(wdir_rad)[inv],
             dp_cur_u[inv],
             (dp_cur_u - dew_point[unique_origins - 6])[inv],
             (dp_cur_u - dew_point[unique_origins - 24])[inv],
-            sp_cur_u[inv],
-            (sp_cur_u - spread[unique_origins - 6])[inv],
+            spread[unique_origins][inv],
             _rolling_nanmean(spread, unique_origins, 6)[inv],
         ]
     )
